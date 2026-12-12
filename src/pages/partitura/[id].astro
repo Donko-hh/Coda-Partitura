@@ -1,0 +1,113 @@
+---
+import Logo from "@/components/Logo.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getScoreById } from "@/lib/catalog";
+import { isUuid } from "@/lib/params";
+
+export const prerender = false;
+
+const id = Astro.params.id ?? "";
+const score = isUuid(id) ? await getScoreById(id) : null;
+
+if (!score) {
+  Astro.response.status = 404;
+}
+
+const song = score?.songs ?? null;
+const publishedAt = score
+  ? new Intl.DateTimeFormat("es", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(score.created_at))
+  : null;
+---
+
+<BaseLayout
+  title={score ? `${song?.title ?? "Partitura"} · Coda` : "Partitura no encontrada · Coda"}
+  description="Ficha pública de una partitura del catálogo de Coda."
+>
+  <header class="border-b bg-background">
+    <div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <Logo />
+      <a
+        href="/"
+        class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Volver al catálogo
+      </a>
+    </div>
+  </header>
+
+  <main id="contenido" class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    {score ? (
+      <article class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Partitura
+        </p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+          {song?.title ?? "Sin título"}
+        </h1>
+        <p class="mt-2 text-lg text-muted-foreground">
+          {song?.composer || "Compositor no indicado"}
+        </p>
+
+        <dl class="mt-8 grid gap-4 border-t pt-6 sm:grid-cols-2">
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Nombre de la partitura
+            </dt>
+            <dd class="mt-1 text-sm font-medium">{score.display_name}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Versión
+            </dt>
+            <dd class="mt-1 text-sm font-medium">
+              {score.version_label || "No indicada"}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Publicada
+            </dt>
+            <dd class="mt-1 text-sm font-medium">
+              <time datetime={score.created_at}>{publishedAt}</time>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Estado
+            </dt>
+            <dd class="mt-1 text-sm font-medium">Disponible en el catálogo</dd>
+          </div>
+        </dl>
+
+        <div class="mt-8 rounded-xl border border-dashed bg-muted/40 px-4 py-4 text-sm text-muted-foreground">
+          El acceso al PDF se habilitará en la Fase 3. Esta página solo muestra
+          los datos públicos de la partitura.
+        </div>
+
+        <div class="mt-6">
+          <a href="/" class={buttonVariants({ variant: "outline" })}>
+            Volver al catálogo
+          </a>
+        </div>
+      </article>
+    ) : (
+      <div class="rounded-2xl border bg-card p-8 text-center shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Error 404
+        </p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight">
+          Partitura no encontrada
+        </h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          Puede que ya no esté publicada o que el enlace no sea válido.
+        </p>
+        <a href="/" class={`${buttonVariants()} mt-6`}>Volver al catálogo</a>
+      </div>
+    )}
+  </main>
+</BaseLayout>

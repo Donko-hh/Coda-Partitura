@@ -14,9 +14,12 @@ node_modules/
 !.env.example
 .dev.vars
 .dev.vars.*
+.secrets
+.secrets.*
 
 # Astro / Cloudflare / build output
 .astro/
+.cloudflare/
 .wrangler/
 .output/
 dist/

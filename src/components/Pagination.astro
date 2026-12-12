@@ -1,0 +1,34 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+
+interface Props {
+  page: number;
+  prevHref: string | null;
+  nextHref: string | null;
+}
+
+const { page, prevHref, nextHref } = Astro.props;
+---
+
+<nav
+  aria-label="Paginación"
+  class="mt-10 flex items-center justify-between gap-3 border-t pt-6"
+>
+  {prevHref ? (
+    <a href={prevHref} class={buttonVariants({ variant: "outline", size: "sm" })}>
+      Anterior
+    </a>
+  ) : (
+    <span aria-hidden="true"></span>
+  )}
+
+  <span class="text-sm text-muted-foreground">Página {page}</span>
+
+  {nextHref ? (
+    <a href={nextHref} class={buttonVariants({ variant: "outline", size: "sm" })}>
+      Siguiente
+    </a>
+  ) : (
+    <span aria-hidden="true"></span>
+  )}
+</nav>

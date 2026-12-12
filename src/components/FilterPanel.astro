@@ -1,0 +1,73 @@
+---
+import { Button } from "@/components/ui/button";
+import type { TagCategory } from "@/lib/types";
+
+interface Props {
+  categories: TagCategory[];
+  selectedTagIds: string[];
+  q: string;
+}
+
+const { categories, selectedTagIds, q } = Astro.props;
+const selectedCount = selectedTagIds.length;
+
+const clearParams = new URLSearchParams(Astro.url.searchParams);
+clearParams.delete("tag");
+clearParams.delete("page");
+const clearQuery = clearParams.toString();
+const clearHref = clearQuery ? `/?${clearQuery}` : "/";
+---
+
+<details open class="group rounded-xl border bg-card text-card-foreground shadow-sm">
+  <summary
+    class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"
+  >
+    <span>Filtros por categoría</span>
+    <span class="text-xs font-normal text-muted-foreground">
+      {selectedCount > 0 ? `${selectedCount} activos` : (
+        <>
+          <span class="group-open:hidden">Mostrar</span>
+          <span class="hidden group-open:inline">Ocultar</span>
+        </>
+      )}
+    </span>
+  </summary>
+
+  <form method="get" action="/" class="border-t px-4 py-4">
+    <input type="hidden" name="q" value={q} />
+
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {categories.map((category) => (
+        <fieldset class="min-w-0">
+          <legend class="mb-2 text-sm font-semibold">{category.name}</legend>
+          <div class="space-y-2">
+            {category.tags.map((tag) => (
+              <label class="flex cursor-pointer items-start gap-2 text-sm text-muted-foreground hover:text-foreground">
+                <input
+                  type="checkbox"
+                  name="tag"
+                  value={tag.id}
+                  checked={selectedTagIds.includes(tag.id)}
+                  class="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <span>{tag.name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+    </div>
+
+    <div class="mt-5 flex flex-wrap items-center gap-3">
+      <Button type="submit" size="sm">Aplicar filtros</Button>
+      {selectedCount > 0 && (
+        <a
+          href={clearHref}
+          class="text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Limpiar filtros
+        </a>
+      )}
+    </div>
+  </form>
+</details>

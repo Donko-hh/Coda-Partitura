@@ -1,0 +1,51 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import type { ScoreSearchRow } from "@/lib/types";
+
+interface Props {
+  score: ScoreSearchRow;
+}
+
+const { score } = Astro.props;
+const publishedAt = new Intl.DateTimeFormat("es", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+}).format(new Date(score.created_at));
+---
+
+<article
+  class="flex h-full flex-col justify-between rounded-xl border bg-card p-5 text-card-foreground shadow-sm transition-colors hover:border-primary/30"
+>
+  <div>
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 class="text-lg font-semibold tracking-tight">{score.song_title}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {score.song_composer || "Compositor no indicado"}
+        </p>
+      </div>
+      {score.version_label && (
+        <span class="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+          {score.version_label}
+        </span>
+      )}
+    </div>
+
+    <p class="mt-4 text-sm font-medium">{score.display_name}</p>
+    <p class="mt-1 text-xs text-muted-foreground">
+      Publicado el <time datetime={score.created_at}>{publishedAt}</time>
+    </p>
+  </div>
+
+  <div class="mt-5 flex items-center justify-between gap-3 border-t pt-4">
+    <span class="text-xs uppercase tracking-wide text-muted-foreground">Partitura</span>
+    <a
+      href={`/partitura/${score.score_id}`}
+      class={buttonVariants({ size: "sm" })}
+      aria-label={`Abrir ${score.song_title}`}
+    >
+      Abrir
+    </a>
+  </div>
+</article>

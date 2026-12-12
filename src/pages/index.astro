@@ -1,0 +1,138 @@
+---
+import FilterPanel from "@/components/FilterPanel.astro";
+import Logo from "@/components/Logo.astro";
+import Pagination from "@/components/Pagination.astro";
+import ScoreCard from "@/components/ScoreCard.astro";
+import SearchBar from "@/components/SearchBar.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import {
+  getTagCategories,
+  PAGE_SIZE,
+  searchScores,
+} from "@/lib/catalog";
+import { parsePage, parseTagIds } from "@/lib/params";
+import type { ScoreSearchRow, TagCategory } from "@/lib/types";
+
+export const prerender = false;
+
+const q = (Astro.url.searchParams.get("q") ?? "").trim();
+const page = parsePage(Astro.url.searchParams.get("page"));
+const tagIds = parseTagIds(Astro.url.searchParams.getAll("tag"));
+
+let scores: ScoreSearchRow[] = [];
+let categories: TagCategory[] = [];
+let loadError = false;
+
+try {
+  [scores, categories] = await Promise.all([
+    searchScores({ query: q, tagIds, page }),
+    getTagCategories(),
+  ]);
+} catch (error) {
+  console.error("No se pudo cargar el catálogo", error);
+  loadError = true;
+}
+
+const activeCategories = categories.filter(
+  (category) => category.tags.length > 0,
+);
+const hasNextPage = scores.length === PAGE_SIZE;
+
+const pageHref = (targetPage: number) => {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  if (targetPage <= 1) params.delete("page");
+  else params.set("page", String(targetPage));
+
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
+};
+---
+
+<BaseLayout>
+  <header
+    class="sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+  >
+    <div class="mx-auto max-w-6xl px-4 py-3 sm:px-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Logo />
+        <div class="sm:w-[min(34rem,100%)]">
+          <SearchBar q={q} tagIds={tagIds} />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+    <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Catálogo
+        </p>
+        <h1 class="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+          Partituras
+        </h1>
+        <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
+          Busca por título o compositor y filtra por categoría.
+        </p>
+      </div>
+
+      {q && (
+        <p class="text-sm text-muted-foreground">
+          Resultados para <span class="font-medium text-foreground">“{q}”</span>
+        </p>
+      )}
+    </div>
+
+    {activeCategories.length > 0 && (
+      <div class="mb-6">
+        <FilterPanel
+          categories={activeCategories}
+          selectedTagIds={tagIds}
+          q={q}
+        />
+      </div>
+    )}
+
+    {loadError && (
+      <div
+        role="alert"
+        class="rounded-xl border border-destructive/30 bg-destructive/5 px-5 py-4 text-sm text-destructive"
+      >
+        No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.
+      </div>
+    )}
+
+    {!loadError && scores.length === 0 && (
+      <div class="rounded-xl border bg-card px-6 py-12 text-center shadow-sm">
+        <p class="text-lg font-semibold">No hay partituras para mostrar</p>
+        <p class="mt-2 text-sm text-muted-foreground">
+          {q
+            ? "Prueba con otra búsqueda o quita algunos filtros."
+            : "Todavía no hay partituras publicadas en el catálogo."}
+        </p>
+      </div>
+    )}
+
+    {!loadError && scores.length > 0 && (
+      <>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {scores.map((score) => <ScoreCard score={score} />)}
+        </div>
+
+        {(page > 1 || hasNextPage) && (
+          <Pagination
+            page={page}
+            prevHref={page > 1 ? pageHref(page - 1) : null}
+            nextHref={hasNextPage ? pageHref(page + 1) : null}
+          />
+        )}
+      </>
+    )}
+  </main>
+
+  <footer class="border-t py-8">
+    <div class="mx-auto max-w-6xl px-4 text-sm text-muted-foreground sm:px-6">
+      Coda · Catálogo público de partituras
+    </div>
+  </footer>
+</BaseLayout>

@@ -1,0 +1,43 @@
+---
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+interface Props {
+  q: string;
+  tagIds: string[];
+}
+
+const { q, tagIds } = Astro.props;
+---
+
+<form method="get" action="/" role="search" class="w-full">
+  {tagIds.map((tagId) => <input type="hidden" name="tag" value={tagId} />)}
+
+  <div class="flex w-full items-center gap-2">
+    <div class="relative min-w-0 flex-1">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      >
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+      <label for="catalog-search" class="sr-only">Buscar partituras</label>
+      <Input
+        id="catalog-search"
+        name="q"
+        type="search"
+        defaultValue={q}
+        placeholder="Buscar por título o compositor..."
+        autoComplete="off"
+        enterKeyHint="search"
+        className="h-11 bg-card pl-10 pr-3"
+      />
+    </div>
+    <Button type="submit" className="h-11 px-4">Buscar</Button>
+  </div>
+</form>
