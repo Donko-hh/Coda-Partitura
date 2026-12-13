@@ -1,0 +1,198 @@
+---
+import Logo from "@/components/Logo.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
+import {
+  generateAuthLink,
+  type AuthLinkType,
+  type GeneratedAuthLink,
+} from "@/lib/invitations";
+import { logSupabaseError } from "@/lib/supabase";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+let user: Awaited<ReturnType<typeof getAuth>>["user"] = null;
+let profile: Awaited<ReturnType<typeof getAuth>>["profile"] = null;
+
+try {
+  ({ user, profile } = await getAuth(Astro.cookies, Astro.request));
+} catch (authError) {
+  logSupabaseError("No se pudo comprobar la sesión del administrador", authError);
+}
+
+if (!user) {
+  return Astro.redirect(
+    `/login?next=${encodeURIComponent("/admin/invitar")}`,
+    303,
+  );
+}
+
+const authorized = Boolean(
+  isActiveProfile(profile) && profile?.role === "admin",
+);
+
+if (!authorized) {
+  Astro.response.status = 403;
+}
+
+let generated: GeneratedAuthLink | null = null;
+let formError: string | null = null;
+let email = "";
+let type: AuthLinkType = "invite";
+
+if (authorized && Astro.request.method === "POST") {
+  if (!isSameOrigin(Astro.request)) {
+    formError = "Origen no permitido.";
+    Astro.response.status = 403;
+  } else {
+    const form = await Astro.request.formData();
+    email = String(form.get("email") ?? "").trim();
+    type = form.get("type") === "recovery" ? "recovery" : "invite";
+
+    if (!email || !email.includes("@")) {
+      formError = "Introduce un correo válido.";
+    } else {
+      try {
+        generated = await generateAuthLink({
+          origin: Astro.url.origin,
+          email,
+          type,
+        });
+      } catch (error) {
+        logSupabaseError("No se pudo generar el enlace de invitación", error);
+        formError =
+          error instanceof Error
+            ? error.message
+            : "No se pudo generar el enlace.";
+      }
+    }
+  }
+}
+
+const inputClass =
+  "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+const linkClass =
+  "block w-full break-all rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs";
+---
+
+<BaseLayout
+  title="Invitar usuario · Coda"
+  description="Genera enlaces de invitación o recuperación para cuentas de Coda."
+>
+  <header class="border-b bg-background">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <Logo />
+      <a
+        href="/"
+        class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Volver al catálogo
+      </a>
+    </div>
+  </header>
+
+  <main id="contenido" class="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+        Administración
+      </p>
+
+      {
+        !authorized ? (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Acceso denegado
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Esta página solo está disponible para administradores activos.
+            </p>
+            <a href="/" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
+              Volver al catálogo
+            </a>
+          </>
+        ) : (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Generar enlace
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Genera un enlace de invitación o recuperación. No se envía ningún
+              correo: copia el enlace y envíalo por WhatsApp.
+            </p>
+
+            {formError && (
+              <p
+                role="alert"
+                class="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {formError}
+              </p>
+            )}
+
+            {generated && (
+              <div class="mt-5 rounded-lg border border-primary/30 bg-primary/5 p-4">
+                <p class="text-sm font-medium">
+                  Enlace {generated.type === "recovery" ? "de recuperación" : "de invitación"} para {generated.email}
+                </p>
+                <input
+                  readonly
+                  value={generated.link}
+                  class={`${linkClass} mt-2 bg-background`}
+                  aria-label="Enlace generado"
+                />
+                <p class="mt-2 text-xs text-muted-foreground">
+                  Compártelo solo con la persona invitada. Caduca al usarse.
+                </p>
+              </div>
+            )}
+
+            <form method="post" class="mt-6 space-y-4">
+              <div class="space-y-1.5">
+                <label for="email" class="text-sm font-medium">
+                  Correo electrónico
+                </label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autocomplete="off"
+                  required
+                  value={email}
+                  class={inputClass}
+                />
+              </div>
+              <div class="space-y-1.5">
+                <label for="type" class="text-sm font-medium">
+                  Tipo de enlace
+                </label>
+                <select id="type" name="type" class={inputClass}>
+                  <option value="invite" selected={type === "invite"}>
+                    Invitación (cuenta nueva)
+                  </option>
+                  <option value="recovery" selected={type === "recovery"}>
+                    Recuperación (contraseña olvidada)
+                  </option>
+                </select>
+              </div>
+              <button type="submit" class={buttonVariants()}>
+                Generar enlace
+              </button>
+            </form>
+
+            <div class="mt-8 border-t pt-4">
+              <form action="/api/auth/logout" method="post">
+                <button type="submit" class={buttonVariants({ variant: "outline" })}>
+                  Cerrar sesión
+                </button>
+              </form>
+            </div>
+          </>
+        )
+      }
+    </div>
+  </main>
+</BaseLayout>

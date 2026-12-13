@@ -1,0 +1,144 @@
+---
+import Logo from "@/components/Logo.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile, safeNext } from "@/lib/auth";
+import { logSupabaseError } from "@/lib/supabase";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const next = safeNext(Astro.url.searchParams.get("next"));
+const rawError = Astro.url.searchParams.get("error");
+const error = rawError && rawError.length <= 200 ? rawError : null;
+
+let user: Awaited<ReturnType<typeof getAuth>>["user"] = null;
+let profile: Awaited<ReturnType<typeof getAuth>>["profile"] = null;
+
+try {
+  ({ user, profile } = await getAuth(Astro.cookies));
+} catch (authError) {
+  logSupabaseError("No se pudo comprobar la sesión", authError);
+}
+
+const active = Boolean(user && isActiveProfile(profile));
+const inputClass =
+  "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+---
+
+<BaseLayout
+  title="Iniciar sesión · Coda"
+  description="Acceso privado al catálogo de partituras de Coda."
+>
+  <header class="border-b bg-background">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <Logo />
+      <a
+        href="/"
+        class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Volver al catálogo
+      </a>
+    </div>
+  </header>
+
+  <main id="contenido" class="mx-auto max-w-md px-4 py-12 sm:px-6">
+    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+        Cuenta
+      </p>
+
+      {
+        active ? (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Sesión iniciada
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Has accedido como <span class="font-medium text-foreground">{user?.email}</span>.
+            </p>
+            <div class="mt-6 flex flex-wrap gap-3">
+              <a href={next} class={buttonVariants()}>
+                Continuar
+              </a>
+              <form action="/api/auth/logout" method="post">
+                <button type="submit" class={buttonVariants({ variant: "outline" })}>
+                  Cerrar sesión
+                </button>
+              </form>
+            </div>
+          </>
+        ) : user ? (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Cuenta no activa
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Tu cuenta está suspendida. Contacta al administrador si crees que
+              se trata de un error.
+            </p>
+            <form action="/api/auth/logout" method="post" class="mt-6">
+              <button type="submit" class={buttonVariants({ variant: "outline" })}>
+                Cerrar sesión
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Iniciar sesión
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Introduce tu correo y contraseña. El registro público está
+              desactivado: el acceso se obtiene con una invitación del
+              administrador.
+            </p>
+
+            {error && (
+              <p
+                role="alert"
+                class="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
+
+            <form action="/api/auth/login" method="post" class="mt-6 space-y-4">
+              <input type="hidden" name="next" value={next} />
+              <div class="space-y-1.5">
+                <label for="email" class="text-sm font-medium">
+                  Correo
+                </label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  class={inputClass}
+                />
+              </div>
+              <div class="space-y-1.5">
+                <label for="password" class="text-sm font-medium">
+                  Contraseña
+                </label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  class={inputClass}
+                />
+              </div>
+              <button type="submit" class={`${buttonVariants()} w-full`}>
+                Entrar
+              </button>
+            </form>
+          </>
+        )
+      }
+    </div>
+  </main>
+</BaseLayout>

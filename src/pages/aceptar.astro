@@ -1,0 +1,126 @@
+---
+import Logo from "@/components/Logo.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+const tokenHash = (Astro.url.searchParams.get("token_hash") ?? "").trim();
+const typeParam = Astro.url.searchParams.get("type");
+const type = typeParam === "recovery" ? "recovery" : "invite";
+const rawError = Astro.url.searchParams.get("error");
+const error = rawError && rawError.length <= 200 ? rawError : null;
+const isRecovery = type === "recovery";
+
+const inputClass =
+  "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+---
+
+<BaseLayout
+  title={isRecovery ? "Restablecer contraseña · Coda" : "Activar cuenta · Coda"}
+  description="Activa tu cuenta de Coda y define tu contraseña."
+>
+  <header class="border-b bg-background">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <Logo />
+      <a
+        href="/login"
+        class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Ir a iniciar sesión
+      </a>
+    </div>
+  </header>
+
+  <main id="contenido" class="mx-auto max-w-md px-4 py-12 sm:px-6">
+    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+        {isRecovery ? "Recuperación" : "Invitación"}
+      </p>
+
+      {
+        !tokenHash ? (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Enlace no válido
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Este enlace no contiene un token válido o ya fue utilizado. Pide
+              al administrador que genere uno nuevo.
+            </p>
+            {error && (
+              <p
+                role="alert"
+                class="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
+            <a href="/login" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
+              Volver a iniciar sesión
+            </a>
+          </>
+        ) : (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              {isRecovery ? "Define una nueva contraseña" : "Activa tu cuenta"}
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              {isRecovery
+                ? "Elige una nueva contraseña de al menos 12 caracteres. Pulsa el botón para confirmar el cambio."
+                : "Elige una contraseña de al menos 12 caracteres. La cuenta se activará al pulsar el botón."}
+            </p>
+
+            {error && (
+              <p
+                role="alert"
+                class="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
+
+            <form action="/api/auth/accept" method="post" class="mt-6 space-y-4">
+              <input type="hidden" name="token_hash" value={tokenHash} />
+              <input type="hidden" name="type" value={type} />
+              <div class="space-y-1.5">
+                <label for="password" class="text-sm font-medium">
+                  Contraseña
+                </label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="12"
+                  required
+                  class={inputClass}
+                />
+              </div>
+              <div class="space-y-1.5">
+                <label for="password_confirm" class="text-sm font-medium">
+                  Repite la contraseña
+                </label>
+                <input
+                  id="password_confirm"
+                  name="password_confirm"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="12"
+                  required
+                  class={inputClass}
+                />
+              </div>
+              <button type="submit" class={`${buttonVariants()} w-full`}>
+                {isRecovery ? "Guardar contraseña" : "Activar cuenta"}
+              </button>
+            </form>
+          </>
+        )
+      }
+    </div>
+  </main>
+</BaseLayout>

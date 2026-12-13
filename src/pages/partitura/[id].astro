@@ -2,12 +2,15 @@
 import Logo from "@/components/Logo.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile } from "@/lib/auth";
 import { getScoreById } from "@/lib/catalog";
 import { isUuid } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
 import type { ScoreDetail } from "@/lib/types";
 
 export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
 
 const id = Astro.params.id ?? "";
 let score: ScoreDetail | null = null;
@@ -24,6 +27,20 @@ if (!score) {
   Astro.response.status = 404;
 }
 
+let signedIn = false;
+let canRead = false;
+
+if (score) {
+  try {
+    const { user, profile } = await getAuth(Astro.cookies, Astro.request);
+    signedIn = Boolean(user);
+    canRead = Boolean(user && isActiveProfile(profile));
+  } catch (error) {
+    logSupabaseError("No se pudo comprobar la sesión", error);
+  }
+}
+
+const loginHref = `/login?next=${encodeURIComponent(`/partitura/${id}`)}`;
 const song = score?.songs ?? null;
 const publishedAt = score
   ? new Intl.DateTimeFormat("es", {
@@ -41,12 +58,31 @@ const publishedAt = score
   <header class="border-b bg-background">
     <div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
       <Logo />
-      <a
-        href="/"
-        class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        Volver al catálogo
-      </a>
+      <div class="flex items-center gap-4">
+        {signedIn ? (
+          <form action="/api/auth/logout" method="post">
+            <button
+              type="submit"
+              class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Cerrar sesión
+            </button>
+          </form>
+        ) : (
+          <a
+            href={loginHref}
+            class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Iniciar sesión
+          </a>
+        )}
+        <a
+          href="/"
+          class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Volver al catálogo
+        </a>
+      </div>
     </div>
   </header>
 
@@ -95,8 +131,37 @@ const publishedAt = score
         </dl>
 
         <div class="mt-8 rounded-xl border border-dashed bg-muted/40 px-4 py-4 text-sm text-muted-foreground">
-          El acceso al PDF se habilitará en la Fase 3. Esta página solo muestra
-          los datos públicos de la partitura.
+          {canRead ? (
+            <>
+              <p>
+                Puedes abrir la partitura en una pestaña nueva. El acceso está
+                limitado a 100 aperturas por hora.
+              </p>
+              <a
+                href={`/api/partitura/${id}/pdf`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={`${buttonVariants()} mt-3`}
+              >
+                Leer / descargar PDF
+              </a>
+            </>
+          ) : signedIn ? (
+            <p>
+              Tu cuenta está suspendida, por lo que no puedes abrir ni descargar
+              partituras. Contacta al administrador.
+            </p>
+          ) : (
+            <>
+              <p>
+                Inicia sesión con una cuenta activa para abrir o descargar esta
+                partitura.
+              </p>
+              <a href={loginHref} class={`${buttonVariants()} mt-3`}>
+                Iniciar sesión para abrir
+              </a>
+            </>
+          )}
         </div>
 
         <div class="mt-6">
