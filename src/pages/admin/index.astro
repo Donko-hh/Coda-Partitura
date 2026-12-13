@@ -1,0 +1,369 @@
+---
+import SiteHeader from "@/components/SiteHeader.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
+import { isUuid } from "@/lib/params";
+import { logSupabaseError } from "@/lib/supabase";
+import { removePdfFromStorage } from "@/lib/uploads";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
+try {
+  auth = await getAuth(Astro.cookies, Astro.request);
+} catch (error) {
+  logSupabaseError("No se pudo comprobar la sesión", error);
+}
+
+if (!auth?.user) {
+  return Astro.redirect(`/login?next=${encodeURIComponent("/admin")}`, 303);
+}
+
+const authorized = Boolean(
+  isActiveProfile(auth.profile) && auth.profile?.role === "admin",
+);
+
+if (!authorized) {
+  Astro.response.status = 403;
+}
+
+type AdminScoreRow = {
+  score_id: string;
+  song_id: string;
+  song_title: string;
+  song_composer: string | null;
+  display_name: string;
+  version_label: string | null;
+  score_status: string;
+  deleted_at: string | null;
+  created_at: string;
+  uploaded_by_name: string | null;
+  size_bytes: number | null;
+  original_filename: string | null;
+};
+
+if (authorized && Astro.request.method === "POST") {
+  if (!isSameOrigin(Astro.request)) {
+    return Astro.redirect(
+      `/admin?error=${encodeURIComponent("Origen no permitido.")}`,
+      303,
+    );
+  }
+
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") ?? "");
+  const scoreId = String(form.get("score_id") ?? "");
+
+  if (!isUuid(scoreId)) {
+    return Astro.redirect(
+      `/admin?error=${encodeURIComponent("Partitura no válida.")}`,
+      303,
+    );
+  }
+
+  if (action === "archive") {
+    const { error } = await auth.supabase.rpc("soft_delete", {
+      p_score_id: scoreId,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo archivar la partitura", error);
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("No se pudo archivar la partitura.")}`,
+        303,
+      );
+    }
+
+    return Astro.redirect(`/admin?ok=archivada`, 303);
+  }
+
+  if (action === "delete") {
+    const { data, error } = await auth.supabase.rpc("purge", {
+      p_score_id: scoreId,
+    });
+
+    if (error) {
+      const message =
+        error.code === "P0001"
+          ? "Archiva la partitura antes de eliminarla definitivamente."
+          : "No se pudo eliminar la partitura.";
+      logSupabaseError("No se pudo purgar la partitura", error);
+      return Astro.redirect(`/admin?error=${encodeURIComponent(message)}`, 303);
+    }
+
+    if (typeof data === "string" && isUuid(data)) {
+      await removePdfFromStorage(data);
+    }
+
+    return Astro.redirect(`/admin?ok=eliminada`, 303);
+  }
+
+  return Astro.redirect(
+    `/admin?error=${encodeURIComponent("Acción no reconocida.")}`,
+    303,
+  );
+}
+
+let scores: AdminScoreRow[] = [];
+let loadError = false;
+
+if (authorized) {
+  const { data, error } = await auth.supabase.rpc("admin_list_scores", {
+    p_limit: 300,
+    p_offset: 0,
+  });
+
+  if (error) {
+    logSupabaseError("No se pudo cargar el panel de partituras", error);
+    loadError = true;
+  } else {
+    scores = (data ?? []) as AdminScoreRow[];
+  }
+}
+
+const rawError = Astro.url.searchParams.get("error");
+const error = rawError && rawError.length <= 300 ? rawError : null;
+const ok = Astro.url.searchParams.get("ok");
+const okMessage =
+  ok === "archivada"
+    ? "Partitura archivada."
+    : ok === "eliminada"
+      ? "Partitura eliminada definitivamente."
+      : null;
+
+const dateFormat = new Intl.DateTimeFormat("es", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+const formatDate = (value: string | null) => {
+  if (!value) return "—";
+  return dateFormat.format(new Date(value));
+};
+
+const formatSize = (value: number | null) => {
+  if (!value) return "—";
+  return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+};
+---
+
+<BaseLayout
+  title="Panel Admin · Coda"
+  description="Panel de administración del catálogo de Coda."
+>
+  <SiteHeader auth={auth} widthClass="max-w-6xl" />
+
+  <main id="contenido" class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Administración
+        </p>
+        <h1 class="mt-1 text-3xl font-semibold tracking-tight">Panel Admin</h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          Gestiona partituras, archiva o elimina registros y entra a la edición.
+        </p>
+      </div>
+      {
+        authorized && (
+          <div class="flex flex-wrap gap-2">
+            <a href="/subir" class={buttonVariants()}>
+              Subir partitura
+            </a>
+            <a
+              href="/admin/invitar"
+              class={buttonVariants({ variant: "outline" })}
+            >
+              Invitar usuario
+            </a>
+          </div>
+        )
+      }
+    </div>
+
+    {
+      !authorized ? (
+        <div class="mt-8 rounded-2xl border bg-card p-8 text-center shadow-sm">
+          <h2 class="text-2xl font-semibold tracking-tight">Acceso denegado</h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            Esta página solo está disponible para administradores activos.
+          </p>
+          <a href="/" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
+            Volver al catálogo
+          </a>
+        </div>
+      ) : (
+        <>
+          {error && (
+            <p
+              role="alert"
+              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </p>
+          )}
+
+          {okMessage && (
+            <p
+              role="status"
+              class="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+            >
+              {okMessage}
+            </p>
+          )}
+
+          {loadError ? (
+            <p
+              role="alert"
+              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+            >
+              No se pudo cargar la lista de partituras.
+            </p>
+          ) : (
+            <div class="mt-6 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+              <table class="w-full min-w-[52rem] text-left text-sm">
+                <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th scope="col" class="px-4 py-3 font-semibold">Obra</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">
+                      Partitura
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">
+                      Estado
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">
+                      Subida
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">
+                      Acciones
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scores.length === 0 ? (
+                    <tr>
+                      <td
+                        colspan="5"
+                        class="px-4 py-10 text-center text-muted-foreground"
+                      >
+                        No hay partituras registradas.
+                      </td>
+                    </tr>
+                  ) : (
+                    scores.map((score) => (
+                      <tr class="border-b last:border-b-0 align-top">
+                        <td class="px-4 py-3">
+                          <p class="font-medium">{score.song_title}</p>
+                          <p class="text-xs text-muted-foreground">
+                            {score.song_composer || "Sin compositor"}
+                          </p>
+                        </td>
+                        <td class="px-4 py-3">
+                          <p class="font-medium">{score.display_name}</p>
+                          <p class="text-xs text-muted-foreground">
+                            {score.version_label || "Sin notas"}
+                          </p>
+                          <p class="mt-1 text-xs text-muted-foreground">
+                            {score.original_filename || "Sin archivo"} ·{" "}
+                            {formatSize(score.size_bytes)}
+                          </p>
+                        </td>
+                        <td class="px-4 py-3">
+                          <div class="flex flex-col gap-1">
+                            <span class="w-fit rounded-full border px-2 py-0.5 text-xs">
+                              {score.score_status === "published"
+                                ? "Publicada"
+                                : "Retirada"}
+                            </span>
+                            {score.deleted_at && (
+                              <span class="w-fit rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs text-destructive">
+                                Archivada
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td class="px-4 py-3 text-xs text-muted-foreground">
+                          <p>{formatDate(score.created_at)}</p>
+                          <p>{score.uploaded_by_name || "—"}</p>
+                        </td>
+                        <td class="px-4 py-3">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <a
+                              href={`/partitura/${score.score_id}/editar`}
+                              class={buttonVariants({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              Editar
+                            </a>
+
+                            {score.deleted_at ? (
+                              <form
+                                method="post"
+                                onsubmit="return confirm('¿Eliminar definitivamente esta partitura y su PDF? Esta acción no se puede deshacer.');"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="action"
+                                  value="delete"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="score_id"
+                                  value={score.score_id}
+                                />
+                                <button
+                                  type="submit"
+                                  class={buttonVariants({
+                                    variant: "destructive",
+                                    size: "sm",
+                                  })}
+                                >
+                                  Eliminar
+                                </button>
+                              </form>
+                            ) : (
+                              <form
+                                method="post"
+                                onsubmit="return confirm('¿Archivar esta partitura? Dejará de verse en el catálogo.');"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="action"
+                                  value="archive"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="score_id"
+                                  value={score.score_id}
+                                />
+                                <button
+                                  type="submit"
+                                  class={buttonVariants({
+                                    variant: "secondary",
+                                    size: "sm",
+                                  })}
+                                >
+                                  Archivar
+                                </button>
+                              </form>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )
+    }
+  </main>
+</BaseLayout>

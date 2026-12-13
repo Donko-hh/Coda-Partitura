@@ -1,0 +1,268 @@
+---
+import SiteHeader from "@/components/SiteHeader.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile } from "@/lib/auth";
+import { getTagCategories } from "@/lib/catalog";
+import { isUuid } from "@/lib/params";
+import { logSupabaseError } from "@/lib/supabase";
+import type { TagCategory } from "@/lib/types";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
+try {
+  auth = await getAuth(Astro.cookies, Astro.request);
+} catch (error) {
+  logSupabaseError("No se pudo comprobar la sesión", error);
+}
+
+if (!auth?.user) {
+  return Astro.redirect(`/login?next=${encodeURIComponent("/subir")}`, 303);
+}
+
+const authorized = Boolean(
+  isActiveProfile(auth.profile) &&
+    (auth.profile?.role === "editor" || auth.profile?.role === "admin"),
+);
+
+if (!authorized) {
+  Astro.response.status = 403;
+}
+
+const rawError = Astro.url.searchParams.get("error");
+const error = rawError && rawError.length <= 300 ? rawError : null;
+const rawExisting = Astro.url.searchParams.get("existing");
+const existing = rawExisting && isUuid(rawExisting) ? rawExisting : null;
+
+let categories: TagCategory[] = [];
+if (authorized) {
+  try {
+    categories = await getTagCategories();
+  } catch (categoryError) {
+    logSupabaseError("No se pudieron cargar las etiquetas", categoryError);
+  }
+}
+
+const inputClass =
+  "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+---
+
+<BaseLayout
+  title="Subir partitura · Coda"
+  description="Sube una nueva partitura al catálogo de Coda."
+>
+  <SiteHeader auth={auth} />
+
+  <main id="contenido" class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+        Catálogo
+      </p>
+
+      {
+        !authorized ? (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Acceso denegado
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Solo editores y administradores activos pueden subir partituras.
+            </p>
+            <a href="/" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
+              Volver al catálogo
+            </a>
+          </>
+        ) : (
+          <>
+            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+              Subir partitura
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              PDF de hasta 25 MB. El archivo se valida y se guarda en el
+              almacenamiento privado; nunca se expone una URL directa.
+            </p>
+
+            {error && (
+              <div
+                role="alert"
+                class="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                <p>{error}</p>
+                {existing && (
+                  <p class="mt-1">
+                    <a
+                      href={`/partitura/${existing}`}
+                      class="font-medium underline underline-offset-4"
+                    >
+                      Ver la partitura existente
+                    </a>
+                  </p>
+                )}
+              </div>
+            )}
+
+            <form
+              action="/api/scores"
+              method="post"
+              enctype="multipart/form-data"
+              class="mt-6 space-y-5"
+            >
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-1.5 sm:col-span-2">
+                  <label for="song_title" class="text-sm font-medium">
+                    Título de la obra
+                  </label>
+                  <input
+                    id="song_title"
+                    name="song_title"
+                    type="text"
+                    required
+                    maxlength="200"
+                    class={inputClass}
+                  />
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="composer" class="text-sm font-medium">
+                    Compositor
+                  </label>
+                  <input
+                    id="composer"
+                    name="composer"
+                    type="text"
+                    maxlength="200"
+                    class={inputClass}
+                  />
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="display_name" class="text-sm font-medium">
+                    Nombre de la partitura
+                  </label>
+                  <input
+                    id="display_name"
+                    name="display_name"
+                    type="text"
+                    required
+                    maxlength="200"
+                    placeholder="Ej. Coro SATB"
+                    class={inputClass}
+                  />
+                </div>
+
+                <div class="space-y-1.5 sm:col-span-2">
+                  <label for="version_label" class="text-sm font-medium">
+                    Notas / arreglista
+                  </label>
+                  <input
+                    id="version_label"
+                    name="version_label"
+                    type="text"
+                    maxlength="200"
+                    placeholder="Ej. Arreglo de Juan Pérez"
+                    class={inputClass}
+                  />
+                </div>
+              </div>
+
+              <fieldset class="space-y-2">
+                <legend class="text-sm font-medium">Etiquetas existentes</legend>
+                {categories.length === 0 ? (
+                  <p class="text-sm text-muted-foreground">
+                    No hay etiquetas creadas todavía. Puedes crear una nueva
+                    abajo.
+                  </p>
+                ) : (
+                  <div class="space-y-3">
+                    {categories.map((category) => (
+                      <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {category.name}
+                        </p>
+                        {category.tags.length === 0 ? (
+                          <p class="mt-1 text-xs text-muted-foreground">
+                            Sin etiquetas.
+                          </p>
+                        ) : (
+                          <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
+                            {category.tags.map((tag) => (
+                              <label class="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  name="tag"
+                                  value={tag.id}
+                                  class="size-4 rounded border-input"
+                                />
+                                {tag.name}
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                  <label for="new_tags" class="text-sm font-medium">
+                    Nuevas etiquetas
+                  </label>
+                  <input
+                    id="new_tags"
+                    name="new_tags"
+                    type="text"
+                    placeholder="Separadas por comas"
+                    class={inputClass}
+                  />
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="new_tag_category" class="text-sm font-medium">
+                    Categoría de las nuevas
+                  </label>
+                  <select
+                    id="new_tag_category"
+                    name="new_tag_category"
+                    class={inputClass}
+                  >
+                    {categories.map((category) => (
+                      <option
+                        value={category.id}
+                        selected={category.slug === "general"}
+                      >
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="file" class="text-sm font-medium">
+                  Archivo PDF
+                </label>
+                <input
+                  id="file"
+                  name="file"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  required
+                  class="block w-full cursor-pointer rounded-md border bg-transparent px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+                />
+              </div>
+
+              <button type="submit" class={buttonVariants({ size: "lg" })}>
+                Subir partitura
+              </button>
+            </form>
+          </>
+        )
+      }
+    </div>
+  </main>
+</BaseLayout>

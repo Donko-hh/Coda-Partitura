@@ -1,0 +1,82 @@
+---
+import Logo from "@/components/Logo.astro";
+import {
+  getAuth,
+  isActiveProfile,
+  type AuthContext,
+} from "@/lib/auth";
+import { logSupabaseError } from "@/lib/supabase";
+
+interface Props {
+  auth?: AuthContext | null;
+  widthClass?: string;
+  sticky?: boolean;
+}
+
+const {
+  auth: providedAuth,
+  widthClass = "max-w-5xl",
+  sticky = false,
+} = Astro.props;
+
+let auth = providedAuth;
+
+if (auth === undefined) {
+  try {
+    auth = await getAuth(Astro.cookies, Astro.request);
+  } catch (error) {
+    logSupabaseError("No se pudo comprobar la sesión", error);
+    auth = null;
+  }
+}
+
+const profile = auth?.profile ?? null;
+const signedIn = Boolean(auth?.user);
+const active = isActiveProfile(profile);
+const canUpload =
+  active && (profile?.role === "editor" || profile?.role === "admin");
+const isAdmin = active && profile?.role === "admin";
+
+const linkClass =
+  "text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+---
+
+<header
+  class:list={[
+    "border-b bg-background",
+    sticky &&
+      "sticky top-0 z-30 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80",
+  ]}
+>
+  <div class={`mx-auto ${widthClass} px-4 py-4 sm:px-6`}>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <Logo />
+      <nav
+        class="flex flex-wrap items-center gap-x-5 gap-y-2"
+        aria-label="Navegación principal"
+      >
+        <a href="/" class={linkClass}>Catálogo</a>
+        {canUpload && <a href="/subir" class={linkClass}>Subir partitura</a>}
+        {isAdmin && <a href="/admin" class={linkClass}>Panel Admin</a>}
+        {
+          signedIn ? (
+            <form action="/api/auth/logout" method="post">
+              <button type="submit" class={linkClass}>
+                Cerrar sesión
+              </button>
+            </form>
+          ) : (
+            <a href="/login" class={linkClass}>Iniciar sesión</a>
+          )
+        }
+      </nav>
+    </div>
+    {
+      Astro.slots.has("default") && (
+        <div class="mt-3">
+          <slot />
+        </div>
+      )
+    }
+  </div>
+</header>

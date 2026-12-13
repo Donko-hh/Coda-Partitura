@@ -1,5 +1,5 @@
 ---
-import Logo from "@/components/Logo.astro";
+import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile, safeNext } from "@/lib/auth";
@@ -13,15 +13,16 @@ const next = safeNext(Astro.url.searchParams.get("next"));
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 200 ? rawError : null;
 
-let user: Awaited<ReturnType<typeof getAuth>>["user"] = null;
-let profile: Awaited<ReturnType<typeof getAuth>>["profile"] = null;
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
 
 try {
-  ({ user, profile } = await getAuth(Astro.cookies));
+  auth = await getAuth(Astro.cookies, Astro.request);
 } catch (authError) {
   logSupabaseError("No se pudo comprobar la sesión", authError);
 }
 
+const user = auth?.user ?? null;
+const profile = auth?.profile ?? null;
 const active = Boolean(user && isActiveProfile(profile));
 const inputClass =
   "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
@@ -31,17 +32,7 @@ const inputClass =
   title="Iniciar sesión · Coda"
   description="Acceso privado al catálogo de partituras de Coda."
 >
-  <header class="border-b bg-background">
-    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-      <Logo />
-      <a
-        href="/"
-        class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        Volver al catálogo
-      </a>
-    </div>
-  </header>
+  <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-md px-4 py-12 sm:px-6">
     <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">

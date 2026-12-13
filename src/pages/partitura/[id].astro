@@ -1,5 +1,5 @@
 ---
-import Logo from "@/components/Logo.astro";
+import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile } from "@/lib/auth";
@@ -27,19 +27,34 @@ if (!score) {
   Astro.response.status = 404;
 }
 
-let signedIn = false;
-let canRead = false;
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
 
 if (score) {
   try {
-    const { user, profile } = await getAuth(Astro.cookies, Astro.request);
-    signedIn = Boolean(user);
-    canRead = Boolean(user && isActiveProfile(profile));
+    auth = await getAuth(Astro.cookies, Astro.request);
   } catch (error) {
     logSupabaseError("No se pudo comprobar la sesión", error);
   }
 }
 
+const signedIn = Boolean(auth?.user);
+const canRead = Boolean(auth?.user && isActiveProfile(auth.profile));
+
+let canEdit = false;
+if (score && canRead && auth) {
+  const { data, error } = await auth.supabase.rpc("can_edit_score", {
+    p_score_id: id,
+  });
+
+  if (error) {
+    logSupabaseError("No se pudo comprobar el permiso de edición", error);
+  } else {
+    canEdit = data === true;
+  }
+}
+
+const justUploaded = Astro.url.searchParams.get("subida") === "1";
+const justUpdated = Astro.url.searchParams.get("actualizada") === "1";
 const loginHref = `/login?next=${encodeURIComponent(`/partitura/${id}`)}`;
 const song = score?.songs ?? null;
 const publishedAt = score
@@ -55,38 +70,20 @@ const publishedAt = score
   title={score ? `${song?.title ?? "Partitura"} · Coda` : "Partitura no encontrada · Coda"}
   description="Ficha pública de una partitura del catálogo de Coda."
 >
-  <header class="border-b bg-background">
-    <div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-      <Logo />
-      <div class="flex items-center gap-4">
-        {signedIn ? (
-          <form action="/api/auth/logout" method="post">
-            <button
-              type="submit"
-              class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              Cerrar sesión
-            </button>
-          </form>
-        ) : (
-          <a
-            href={loginHref}
-            class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Iniciar sesión
-          </a>
-        )}
-        <a
-          href="/"
-          class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          Volver al catálogo
-        </a>
-      </div>
-    </div>
-  </header>
+  <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    {(justUploaded || justUpdated) && (
+      <p
+        role="status"
+        class="mb-6 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm"
+      >
+        {justUploaded
+          ? "Partitura subida correctamente."
+          : "Partitura actualizada correctamente."}
+      </p>
+    )}
+
     {score ? (
       <article class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
@@ -164,10 +161,15 @@ const publishedAt = score
           )}
         </div>
 
-        <div class="mt-6">
+        <div class="mt-6 flex flex-wrap gap-2">
           <a href="/" class={buttonVariants({ variant: "outline" })}>
             Volver al catálogo
           </a>
+          {canEdit && (
+            <a href={`/partitura/${id}/editar`} class={buttonVariants()}>
+              Editar
+            </a>
+          )}
         </div>
       </article>
     ) : (

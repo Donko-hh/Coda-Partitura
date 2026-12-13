@@ -1,5 +1,5 @@
 ---
-import Logo from "@/components/Logo.astro";
+import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
@@ -15,14 +15,16 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 Astro.response.headers.set("Referrer-Policy", "no-referrer");
 
-let user: Awaited<ReturnType<typeof getAuth>>["user"] = null;
-let profile: Awaited<ReturnType<typeof getAuth>>["profile"] = null;
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
 
 try {
-  ({ user, profile } = await getAuth(Astro.cookies, Astro.request));
+  auth = await getAuth(Astro.cookies, Astro.request);
 } catch (authError) {
   logSupabaseError("No se pudo comprobar la sesión del administrador", authError);
 }
+
+const user = auth?.user ?? null;
+const profile = auth?.profile ?? null;
 
 if (!user) {
   return Astro.redirect(
@@ -83,17 +85,7 @@ const linkClass =
   title="Invitar usuario · Coda"
   description="Genera enlaces de invitación o recuperación para cuentas de Coda."
 >
-  <header class="border-b bg-background">
-    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-      <Logo />
-      <a
-        href="/"
-        class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        Volver al catálogo
-      </a>
-    </div>
-  </header>
+  <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-2xl px-4 py-12 sm:px-6">
     <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
@@ -182,14 +174,6 @@ const linkClass =
                 Generar enlace
               </button>
             </form>
-
-            <div class="mt-8 border-t pt-4">
-              <form action="/api/auth/logout" method="post">
-                <button type="submit" class={buttonVariants({ variant: "outline" })}>
-                  Cerrar sesión
-                </button>
-              </form>
-            </div>
           </>
         )
       }

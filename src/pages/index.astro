@@ -1,9 +1,9 @@
 ---
 import FilterPanel from "@/components/FilterPanel.astro";
-import Logo from "@/components/Logo.astro";
 import Pagination from "@/components/Pagination.astro";
 import ScoreCard from "@/components/ScoreCard.astro";
 import SearchBar from "@/components/SearchBar.astro";
+import SiteHeader from "@/components/SiteHeader.astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import {
   getTagCategories,
@@ -50,18 +50,11 @@ const pageHref = (targetPage: number) => {
 ---
 
 <BaseLayout>
-  <header
-    class="sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
-  >
-    <div class="mx-auto max-w-6xl px-4 py-3 sm:px-6">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Logo />
-        <div class="sm:w-[min(34rem,100%)]">
-          <SearchBar q={q} tagIds={tagIds} />
-        </div>
-      </div>
+  <SiteHeader widthClass="max-w-6xl" sticky>
+    <div class="sm:w-[min(34rem,100%)]">
+      <SearchBar q={q} tagIds={tagIds} />
     </div>
-  </header>
+  </SiteHeader>
 
   <main id="contenido" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
     <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -130,10 +123,4 @@ const pageHref = (targetPage: number) => {
       </>
     )}
   </main>
-
-  <footer class="border-t py-8">
-    <div class="mx-auto max-w-6xl px-4 text-sm text-muted-foreground sm:px-6">
-      Coda · Catálogo público de partituras
-    </div>
-  </footer>
 </BaseLayout>
