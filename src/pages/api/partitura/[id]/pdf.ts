@@ -1,9 +1,8 @@
 import type { APIRoute } from "astro";
 
-import { getAuth, isActiveProfile } from "@/lib/auth";
 import { createServiceRoleClient } from "@/lib/invitations";
 import { isUuid } from "@/lib/params";
-import { logSupabaseError } from "@/lib/supabase";
+import { createSupabaseServerClient, logSupabaseError } from "@/lib/supabase";
 
 export const prerender = false;
 
@@ -45,26 +44,17 @@ function pdfFilename(row: FileRow): string {
   return `${base || "partitura"}.pdf`;
 }
 
-export const GET: APIRoute = async ({ params, cookies, request, redirect }) => {
+export const GET: APIRoute = async ({ params, cookies, request }) => {
   const id = params.id ?? "";
 
   if (!isUuid(id)) {
     return fail(404, "Partitura no encontrada.");
   }
 
-  const { supabase, user, profile } = await getAuth(cookies, request);
-
-  if (!user) {
-    return redirect(
-      `/login?next=${encodeURIComponent(`/partitura/${id}`)}`,
-      303,
-    );
-  }
-
-  if (!isActiveProfile(profile)) {
-    return fail(403, "Tu cuenta no está activa.");
-  }
-
+  // El PDF es público: cualquier visitante (anónimo o con sesión) puede abrirlo.
+  // La RPC solo exige que la partitura esté publicada; el bucket sigue privado
+  // y solo se sirve a través de este proxy con service role.
+  const supabase = createSupabaseServerClient(cookies, request);
   const { data, error } = await supabase.rpc("get_file_for_download", {
     p_score_id: id,
   });

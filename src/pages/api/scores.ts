@@ -70,8 +70,13 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   const form = await request.formData();
-  const rawInstrument = String(form.get("instrument") ?? "").trim();
-  const instrumentTagId = isUuid(rawInstrument) ? rawInstrument : null;
+  const instrumentTagIds = [
+    ...new Set(
+      [...form.getAll("instruments"), form.get("instrument")]
+        .map((value) => String(value ?? "").trim())
+        .filter(isUuid),
+    ),
+  ];
 
   const files = [...form.getAll("files"), ...form.getAll("file")].filter(
     (entry): entry is File => entry instanceof File && entry.size > 0,
@@ -123,7 +128,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       p_sha256: pdf.sha256,
       p_size_bytes: pdf.size,
       p_original_filename: pdf.originalFilename,
-      p_tag_ids: instrumentTagId ? [instrumentTagId] : [],
+      p_tag_ids: instrumentTagIds,
       p_new_tags: [],
       p_new_tag_category: null,
     });

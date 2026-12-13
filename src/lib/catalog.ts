@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { getSupabase, logSupabaseError } from "@/lib/supabase";
 import type {
   ScoreDetail,
@@ -13,9 +15,11 @@ export async function searchScores(input: {
   query: string;
   tagIds: string[];
   page: number;
+  client?: SupabaseClient;
 }): Promise<ScoreSearchRow[]> {
   const query = input.query.trim();
-  const { data, error } = await getSupabase().rpc("search_scores", {
+  const client = input.client ?? getSupabase();
+  const { data, error } = await client.rpc("search_scores", {
     p_query: query || null,
     p_tag_ids: input.tagIds.length > 0 ? input.tagIds : null,
     p_page: input.page,

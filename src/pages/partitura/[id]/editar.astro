@@ -152,8 +152,13 @@ if (authorized && editScore && Astro.request.method === "POST") {
   }
 
   const displayName = String(form.get("display_name") ?? "").trim();
-  const rawInstrument = String(form.get("instrument") ?? "").trim();
-  const tagIds = isUuid(rawInstrument) ? [rawInstrument] : [];
+  const tagIds = [
+    ...new Set(
+      [...form.getAll("instruments"), form.get("instrument")]
+        .map((value) => String(value ?? "").trim())
+        .filter(isUuid),
+    ),
+  ];
 
   if (!displayName) {
     return backWithError("El nombre de la partitura es obligatorio.");
@@ -253,8 +258,9 @@ if (authorized && editScore) {
 }
 
 const instrumentIds = new Set(instruments.map((instrument) => instrument.id));
-const selectedInstrumentId =
-  (editScore?.tag_ids ?? []).find((tagId) => instrumentIds.has(tagId)) ?? "";
+const selectedInstrumentIds = new Set(
+  (editScore?.tag_ids ?? []).filter((tagId) => instrumentIds.has(tagId)),
+);
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 300 ? rawError : null;
 const ok = Astro.url.searchParams.get("ok");
@@ -269,7 +275,7 @@ const inputClass =
 
 <BaseLayout
   title="Editar partitura · Coda"
-  description="Edita el nombre, instrumento y PDF de una partitura."
+  description="Edita el nombre, instrumentos y PDF de una partitura."
 >
   <SiteHeader auth={auth} />
 
@@ -314,8 +320,8 @@ const inputClass =
               Editar partitura
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
-              Puedes renombrar la partitura, cambiar su instrumento, reemplazar
-              el PDF o eliminarla.
+              Puedes renombrar la partitura, cambiar sus instrumentos,
+              reemplazar el PDF o eliminarla.
             </p>
 
             {error && (
@@ -357,28 +363,29 @@ const inputClass =
                   />
                 </div>
 
-                <div class="space-y-1.5">
-                  <label for="instrument" class="text-sm font-medium">
-                    Instrumento
-                  </label>
-                  <select
-                    id="instrument"
-                    name="instrument"
-                    class={inputClass}
-                  >
-                    <option value="" selected={!selectedInstrumentId}>
-                      Sin asignar
-                    </option>
+                <fieldset class="space-y-1.5">
+                  <legend class="text-sm font-medium">Instrumentos</legend>
+                  <div class="flex flex-wrap gap-2">
                     {instruments.map((instrument) => (
-                      <option
-                        value={instrument.id}
-                        selected={instrument.id === selectedInstrumentId}
-                      >
-                        {instrument.name}
-                      </option>
+                      <label class="cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="instruments"
+                          value={instrument.id}
+                          checked={selectedInstrumentIds.has(instrument.id)}
+                          class="peer sr-only"
+                        />
+                        <span class="inline-flex items-center rounded-full border border-input bg-transparent px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+                          {instrument.name}
+                        </span>
+                      </label>
                     ))}
-                  </select>
-                </div>
+                  </div>
+                  <p class="text-xs text-muted-foreground">
+                    Marca uno o varios. Si no marcas ninguno, queda sin
+                    instrumento.
+                  </p>
+                </fieldset>
               </div>
 
               <div class="rounded-lg border bg-muted/30 px-3 py-3 text-sm">

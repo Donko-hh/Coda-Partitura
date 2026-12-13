@@ -1,40 +1,28 @@
 ---
-import FilterPanel from "@/components/FilterPanel.astro";
 import Pagination from "@/components/Pagination.astro";
-import SearchBar from "@/components/SearchBar.astro";
 import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { getAuth, isActiveProfile } from "@/lib/auth";
-import {
-  getTagCategories,
-  INSTRUMENT_CATEGORY_SLUG,
-  PAGE_SIZE,
-  searchScores,
-} from "@/lib/catalog";
-import { parsePage, parseTagIds } from "@/lib/params";
+import { getAuth } from "@/lib/auth";
+import { getInstrumentTags, PAGE_SIZE, searchScores } from "@/lib/catalog";
+import { isUuid, parsePage } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
-import type { ScoreSearchRow, TagCategory } from "@/lib/types";
+import type { ScoreSearchRow, Tag } from "@/lib/types";
 
 export const prerender = false;
 
 const q = (Astro.url.searchParams.get("q") ?? "").trim();
 const page = parsePage(Astro.url.searchParams.get("page"));
-const tagIds = parseTagIds(Astro.url.searchParams.getAll("tag"));
+const rawInstrument =
+  Astro.url.searchParams.get("instrument") ??
+  Astro.url.searchParams.get("tag") ??
+  "";
+const selectedInstrumentId = isUuid(rawInstrument) ? rawInstrument : "";
+const tagIds = selectedInstrumentId ? [selectedInstrumentId] : [];
 
 let scores: ScoreSearchRow[] = [];
-let categories: TagCategory[] = [];
+let instruments: Tag[] = [];
 let loadError = false;
-
-try {
-  [scores, categories] = await Promise.all([
-    searchScores({ query: q, tagIds, page }),
-    getTagCategories(),
-  ]);
-} catch (error) {
-  logSupabaseError("No se pudo cargar el catálogo", error);
-  loadError = true;
-}
 
 let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
 try {
@@ -43,11 +31,21 @@ try {
   logSupabaseError("No se pudo comprobar la sesión", error);
 }
 
-const canRead = Boolean(auth?.user && isActiveProfile(auth.profile));
-const activeCategories = categories.filter(
-  (category) =>
-    category.slug === INSTRUMENT_CATEGORY_SLUG && category.tags.length > 0,
-);
+try {
+  [scores, instruments] = await Promise.all([
+    searchScores({
+      query: q,
+      tagIds,
+      page,
+      client: auth?.supabase,
+    }),
+    getInstrumentTags(),
+  ]);
+} catch (error) {
+  logSupabaseError("No se pudo cargar el catálogo", error);
+  loadError = true;
+}
+
 const hasNextPage = scores.length === PAGE_SIZE;
 
 const pageHref = (targetPage: number) => {
@@ -58,45 +56,72 @@ const pageHref = (targetPage: number) => {
   const query = params.toString();
   return query ? `/?${query}` : "/";
 };
+
+const inputClass =
+  "h-10 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 ---
 
 <BaseLayout>
-  <SiteHeader auth={auth} widthClass="max-w-6xl" sticky>
-    <div class="sm:w-[min(34rem,100%)]">
-      <SearchBar q={q} tagIds={tagIds} />
-    </div>
-  </SiteHeader>
+  <SiteHeader auth={auth} widthClass="max-w-6xl" sticky />
 
   <main id="contenido" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-    <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-          Catálogo
-        </p>
-        <h1 class="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Partituras
-        </h1>
-        <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
-          PDFs ordenados por nombre. Filtra por instrumento.
-        </p>
-      </div>
+    <h1 class="sr-only">Catálogo de partituras</h1>
 
-      {q && (
-        <p class="text-sm text-muted-foreground">
-          Resultados para <span class="font-medium text-foreground">“{q}”</span>
-        </p>
-      )}
-    </div>
-
-    {activeCategories.length > 0 && (
-      <div class="mb-6">
-        <FilterPanel
-          categories={activeCategories}
-          selectedTagIds={tagIds}
-          q={q}
+    <form
+      method="get"
+      action="/"
+      role="search"
+      class="mb-4 flex flex-col gap-2 sm:flex-row"
+    >
+      <div class="relative min-w-0 flex-1">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        >
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <label for="catalog-search" class="sr-only">Buscar partituras</label>
+        <input
+          id="catalog-search"
+          name="q"
+          type="search"
+          value={q}
+          placeholder="Buscar por nombre..."
+          autocomplete="off"
+          enterkeyhint="search"
+          class={`${inputClass} pl-9`}
         />
       </div>
-    )}
+
+      <label for="instrument-filter" class="sr-only">Instrumento</label>
+      <select
+        id="instrument-filter"
+        name="instrument"
+        onchange="this.form.submit()"
+        class={`${inputClass} sm:w-56`}
+      >
+        <option value="">Todos los instrumentos</option>
+        {instruments.map((instrument) => (
+          <option
+            value={instrument.id}
+            selected={instrument.id === selectedInstrumentId}
+          >
+            {instrument.name}
+          </option>
+        ))}
+      </select>
+
+      <noscript>
+        <button type="submit" class={buttonVariants({ variant: "outline" })}>
+          Buscar
+        </button>
+      </noscript>
+    </form>
 
     {loadError && (
       <div
@@ -113,10 +138,8 @@ const pageHref = (targetPage: number) => {
           <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th scope="col" class="px-4 py-3 font-semibold">Nombre</th>
-              <th scope="col" class="px-4 py-3 font-semibold">
-                Instrumento
-              </th>
-              <th scope="col" class="px-4 py-3 font-semibold">Acción</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Instrumentos</th>
+              <th scope="col" class="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
@@ -126,41 +149,34 @@ const pageHref = (targetPage: number) => {
                   colspan="3"
                   class="px-4 py-10 text-center text-muted-foreground"
                 >
-                  {q
-                    ? "No hay coincidencias. Prueba con otra búsqueda o quita filtros."
+                  {q || selectedInstrumentId
+                    ? "No hay coincidencias. Prueba con otra búsqueda o cambia el instrumento."
                     : "Todavía no hay partituras publicadas en el catálogo."}
                 </td>
               </tr>
             ) : (
               scores.map((score) => (
                 <tr class="border-b last:border-b-0">
-                  <td class="px-4 py-3">
-                    <a
-                      href={`/partitura/${score.score_id}`}
-                      class="font-medium underline-offset-4 hover:underline"
-                    >
-                      {score.display_name}
-                    </a>
-                  </td>
+                  <td class="px-4 py-3 font-medium">{score.display_name}</td>
                   <td class="px-4 py-3 text-muted-foreground">
-                    {score.instrument || "Sin asignar"}
+                    {(score.instrument ?? "").trim() || "—"}
                   </td>
                   <td class="px-4 py-3">
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
                       <a
-                        href={`/partitura/${score.score_id}`}
-                        class={buttonVariants({ variant: "outline", size: "sm" })}
+                        href={`/api/partitura/${score.score_id}/pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class={buttonVariants({ size: "sm" })}
                       >
-                        Ver ficha
+                        Ver PDF
                       </a>
-                      {canRead && (
+                      {score.can_edit && (
                         <a
-                          href={`/api/partitura/${score.score_id}/pdf`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class={buttonVariants({ size: "sm" })}
+                          href={`/partitura/${score.score_id}/editar`}
+                          class="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                         >
-                          PDF
+                          Editar
                         </a>
                       )}
                     </div>

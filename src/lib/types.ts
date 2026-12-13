@@ -8,6 +8,7 @@ export type ScoreSearchRow = {
   score_status: string;
   created_at: string;
   instrument: string | null;
+  can_edit: boolean;
 };
 
 export type Tag = {
