@@ -1,7 +1,13 @@
 import { getSupabase, logSupabaseError } from "@/lib/supabase";
-import type { ScoreDetail, ScoreSearchRow, TagCategory } from "@/lib/types";
+import type {
+  ScoreDetail,
+  ScoreSearchRow,
+  Tag,
+  TagCategory,
+} from "@/lib/types";
 
 export const PAGE_SIZE = 30;
+export const INSTRUMENT_CATEGORY_SLUG = "instrumentos";
 
 export async function searchScores(input: {
   query: string;
@@ -39,10 +45,28 @@ export async function getTagCategories(): Promise<TagCategory[]> {
   }));
 }
 
+export async function getInstrumentTags(): Promise<Tag[]> {
+  const { data, error } = await getSupabase()
+    .from("tag_categories")
+    .select("id,slug,tags(id,name,slug)")
+    .eq("slug", INSTRUMENT_CATEGORY_SLUG)
+    .maybeSingle();
+
+  if (error) {
+    logSupabaseError("No se pudieron cargar los instrumentos", error);
+    return [];
+  }
+
+  const tags = (data as { tags?: Tag[] } | null)?.tags ?? [];
+  return [...tags].sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
 export async function getScoreById(id: string): Promise<ScoreDetail | null> {
   const { data, error } = await getSupabase()
     .from("scores")
-    .select("id,song_id,display_name,version_label,status,created_at,songs(title,composer)")
+    .select(
+      "id,song_id,display_name,version_label,status,created_at,songs(title,composer),score_tags(tags(name,tag_categories(slug)))",
+    )
     .eq("id", id)
     .maybeSingle();
 
@@ -53,12 +77,32 @@ export async function getScoreById(id: string): Promise<ScoreDetail | null> {
 
   if (!data) return null;
 
-  const row = data as unknown as Omit<ScoreDetail, "songs"> & {
-    songs: ScoreDetail["songs"] | ScoreDetail["songs"][];
+  type ScoreTagRow = {
+    tags: {
+      name: string;
+      tag_categories: { slug: string } | null;
+    } | null;
   };
 
+  type ScoreRow = Omit<ScoreDetail, "songs" | "instruments"> & {
+    songs: ScoreDetail["songs"] | ScoreDetail["songs"][];
+    score_tags?: ScoreTagRow[] | null;
+  };
+
+  const row = data as unknown as ScoreRow;
+  const { score_tags, songs, ...rest } = row;
+
+  const instruments = (score_tags ?? [])
+    .map((item) => item.tags)
+    .filter(
+      (tag): tag is NonNullable<ScoreTagRow["tags"]> =>
+        tag !== null && tag.tag_categories?.slug === INSTRUMENT_CATEGORY_SLUG,
+    )
+    .map((tag) => tag.name);
+
   return {
-    ...row,
-    songs: Array.isArray(row.songs) ? (row.songs[0] ?? null) : row.songs,
+    ...rest,
+    songs: Array.isArray(songs) ? (songs[0] ?? null) : songs,
+    instruments,
   };
 }

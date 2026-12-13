@@ -7,6 +7,7 @@ export type ScoreSearchRow = {
   version_label: string | null;
   score_status: string;
   created_at: string;
+  instrument: string | null;
 };
 
 export type Tag = {
@@ -34,4 +35,5 @@ export type ScoreDetail = {
     title: string;
     composer: string | null;
   } | null;
+  instruments: string[];
 };

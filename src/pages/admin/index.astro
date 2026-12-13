@@ -3,8 +3,10 @@ import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
+import { getInstrumentTags } from "@/lib/catalog";
 import { isUuid } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
+import type { Tag } from "@/lib/types";
 import { removePdfFromStorage } from "@/lib/uploads";
 
 export const prerender = false;
@@ -43,6 +45,8 @@ type AdminScoreRow = {
   uploaded_by_name: string | null;
   size_bytes: number | null;
   original_filename: string | null;
+  instrument: string | null;
+  instrument_tag_id: string | null;
 };
 
 if (authorized && Astro.request.method === "POST") {
@@ -62,6 +66,41 @@ if (authorized && Astro.request.method === "POST") {
       `/admin?error=${encodeURIComponent("Partitura no válida.")}`,
       303,
     );
+  }
+
+  if (action === "update") {
+    const displayName = String(form.get("display_name") ?? "").trim();
+    const rawInstrument = String(form.get("instrument") ?? "").trim();
+    const tagIds = isUuid(rawInstrument) ? [rawInstrument] : [];
+
+    if (!displayName) {
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("El nombre es obligatorio.")}`,
+        303,
+      );
+    }
+
+    const { error } = await auth.supabase.rpc("update_score_with_tags", {
+      p_score_id: scoreId,
+      p_display_name: displayName,
+      p_version_label: null,
+      p_tag_ids: tagIds,
+      p_new_tags: [],
+      p_new_tag_category: null,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo actualizar la partitura", error);
+      const message =
+        error.code === "42501"
+          ? "No tienes permiso para actualizar la partitura."
+          : error.code === "22023"
+            ? "Revisa los datos: hay algo inválido."
+            : "No se pudo actualizar la partitura.";
+      return Astro.redirect(`/admin?error=${encodeURIComponent(message)}`, 303);
+    }
+
+    return Astro.redirect(`/admin?ok=actualizada`, 303);
   }
 
   if (action === "archive") {
@@ -108,31 +147,36 @@ if (authorized && Astro.request.method === "POST") {
 }
 
 let scores: AdminScoreRow[] = [];
+let instruments: Tag[] = [];
 let loadError = false;
 
 if (authorized) {
-  const { data, error } = await auth.supabase.rpc("admin_list_scores", {
-    p_limit: 300,
-    p_offset: 0,
-  });
+  const [scoresResult, instrumentResult] = await Promise.all([
+    auth.supabase.rpc("admin_list_scores", { p_limit: 300, p_offset: 0 }),
+    getInstrumentTags(),
+  ]);
 
-  if (error) {
-    logSupabaseError("No se pudo cargar el panel de partituras", error);
+  if (scoresResult.error) {
+    logSupabaseError("No se pudo cargar el panel de partituras", scoresResult.error);
     loadError = true;
   } else {
-    scores = (data ?? []) as AdminScoreRow[];
+    scores = (scoresResult.data ?? []) as AdminScoreRow[];
   }
+
+  instruments = instrumentResult;
 }
 
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 300 ? rawError : null;
 const ok = Astro.url.searchParams.get("ok");
 const okMessage =
-  ok === "archivada"
-    ? "Partitura archivada."
-    : ok === "eliminada"
-      ? "Partitura eliminada definitivamente."
-      : null;
+  ok === "actualizada"
+    ? "Partitura actualizada."
+    : ok === "archivada"
+      ? "Partitura archivada."
+      : ok === "eliminada"
+        ? "Partitura eliminada definitivamente."
+        : null;
 
 const dateFormat = new Intl.DateTimeFormat("es", {
   day: "2-digit",
@@ -149,6 +193,11 @@ const formatSize = (value: number | null) => {
   if (!value) return "—";
   return `${(value / (1024 * 1024)).toFixed(2)} MB`;
 };
+
+const inputClass =
+  "flex h-9 w-full min-w-[11rem] rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const selectClass =
+  "flex h-9 w-full min-w-[10rem] rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 ---
 
 <BaseLayout
@@ -165,7 +214,7 @@ const formatSize = (value: number | null) => {
         </p>
         <h1 class="mt-1 text-3xl font-semibold tracking-tight">Panel Admin</h1>
         <p class="mt-2 text-sm text-muted-foreground">
-          Gestiona partituras, archiva o elimina registros y entra a la edición.
+          Renombra partituras, cambia su instrumento, archiva o elimina registros.
         </p>
       </div>
       {
@@ -225,12 +274,12 @@ const formatSize = (value: number | null) => {
             </p>
           ) : (
             <div class="mt-6 overflow-x-auto rounded-2xl border bg-card shadow-sm">
-              <table class="w-full min-w-[52rem] text-left text-sm">
+              <table class="w-full min-w-[64rem] text-left text-sm">
                 <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th scope="col" class="px-4 py-3 font-semibold">Obra</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Nombre</th>
                     <th scope="col" class="px-4 py-3 font-semibold">
-                      Partitura
+                      Instrumento
                     </th>
                     <th scope="col" class="px-4 py-3 font-semibold">
                       Estado
@@ -257,20 +306,45 @@ const formatSize = (value: number | null) => {
                     scores.map((score) => (
                       <tr class="border-b last:border-b-0 align-top">
                         <td class="px-4 py-3">
-                          <p class="font-medium">{score.song_title}</p>
-                          <p class="text-xs text-muted-foreground">
-                            {score.song_composer || "Sin compositor"}
-                          </p>
-                        </td>
-                        <td class="px-4 py-3">
-                          <p class="font-medium">{score.display_name}</p>
-                          <p class="text-xs text-muted-foreground">
-                            {score.version_label || "Sin notas"}
-                          </p>
+                          <input
+                            form={`update-${score.score_id}`}
+                            name="display_name"
+                            type="text"
+                            required
+                            maxlength="200"
+                            value={score.display_name}
+                            class={inputClass}
+                            aria-label={`Nombre de ${score.display_name}`}
+                          />
                           <p class="mt-1 text-xs text-muted-foreground">
                             {score.original_filename || "Sin archivo"} ·{" "}
                             {formatSize(score.size_bytes)}
                           </p>
+                        </td>
+                        <td class="px-4 py-3">
+                          <select
+                            form={`update-${score.score_id}`}
+                            name="instrument"
+                            class={selectClass}
+                            aria-label={`Instrumento de ${score.display_name}`}
+                          >
+                            <option
+                              value=""
+                              selected={!score.instrument_tag_id}
+                            >
+                              Sin asignar
+                            </option>
+                            {instruments.map((instrument) => (
+                              <option
+                                value={instrument.id}
+                                selected={
+                                  instrument.id === score.instrument_tag_id
+                                }
+                              >
+                                {instrument.name}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td class="px-4 py-3">
                           <div class="flex flex-col gap-1">
@@ -292,6 +366,24 @@ const formatSize = (value: number | null) => {
                         </td>
                         <td class="px-4 py-3">
                           <div class="flex flex-wrap items-center gap-2">
+                            <form
+                              id={`update-${score.score_id}`}
+                              method="post"
+                            >
+                              <input type="hidden" name="action" value="update" />
+                              <input
+                                type="hidden"
+                                name="score_id"
+                                value={score.score_id}
+                              />
+                              <button
+                                type="submit"
+                                class={buttonVariants({ size: "sm" })}
+                              >
+                                Guardar
+                              </button>
+                            </form>
+
                             <a
                               href={`/partitura/${score.score_id}/editar`}
                               class={buttonVariants({
@@ -299,13 +391,13 @@ const formatSize = (value: number | null) => {
                                 size: "sm",
                               })}
                             >
-                              Editar
+                              PDF / Editar
                             </a>
 
                             {score.deleted_at ? (
                               <form
                                 method="post"
-                                onsubmit="return confirm('¿Eliminar definitivamente esta partitura y su PDF? Esta acción no se puede deshacer.');"
+                                data-confirm="¿Eliminar definitivamente esta partitura y su PDF? Esta acción no se puede deshacer."
                               >
                                 <input
                                   type="hidden"
@@ -330,7 +422,7 @@ const formatSize = (value: number | null) => {
                             ) : (
                               <form
                                 method="post"
-                                onsubmit="return confirm('¿Archivar esta partitura? Dejará de verse en el catálogo.');"
+                                data-confirm="¿Archivar esta partitura? Dejará de verse en el catálogo."
                               >
                                 <input
                                   type="hidden"
@@ -367,3 +459,14 @@ const formatSize = (value: number | null) => {
     }
   </main>
 </BaseLayout>
+
+<script>
+  document.querySelectorAll("form[data-confirm]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      const message = form.getAttribute("data-confirm");
+      if (message && !window.confirm(message)) {
+        event.preventDefault();
+      }
+    });
+  });
+</script>

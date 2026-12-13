@@ -3,10 +3,10 @@ import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
-import { getTagCategories } from "@/lib/catalog";
+import { getInstrumentTags } from "@/lib/catalog";
 import { isUuid } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
-import type { TagCategory } from "@/lib/types";
+import type { Tag } from "@/lib/types";
 import {
   readPdfFile,
   removePdfFromStorage,
@@ -97,48 +97,66 @@ if (authorized && editScore && Astro.request.method === "POST") {
   }
 
   const form = await Astro.request.formData();
+  const action = String(form.get("action") ?? "save");
+
+  if (action === "delete") {
+    if (!isAdmin) {
+      const { error } = await auth.supabase.rpc("request_delete", {
+        p_score_id: id,
+        p_reason: null,
+      });
+
+      if (error) {
+        logSupabaseError("No se pudo solicitar la eliminación", error);
+
+        if (error.code === "23505") {
+          return backWithError(
+            "Ya existe una solicitud de eliminación pendiente.",
+          );
+        }
+
+        if (error.code === "42501") {
+          return backWithError("No tienes permiso para eliminar esta partitura.");
+        }
+
+        return backWithError("No se pudo solicitar la eliminación.");
+      }
+
+      return Astro.redirect(`/partitura/${id}/editar?ok=solicitud`, 303);
+    }
+
+    const { error: archiveError } = await auth.supabase.rpc("soft_delete", {
+      p_score_id: id,
+    });
+
+    if (archiveError) {
+      logSupabaseError("No se pudo archivar la partitura", archiveError);
+      return backWithError("No se pudo eliminar la partitura.");
+    }
+
+    const { data: oldKey, error: purgeError } = await auth.supabase.rpc(
+      "purge",
+      { p_score_id: id },
+    );
+
+    if (purgeError) {
+      logSupabaseError("No se pudo eliminar la partitura", purgeError);
+      return backWithError("No se pudo eliminar la partitura.");
+    }
+
+    if (typeof oldKey === "string" && isUuid(oldKey)) {
+      await removePdfFromStorage(oldKey);
+    }
+
+    return Astro.redirect("/admin?ok=eliminada", 303);
+  }
+
   const displayName = String(form.get("display_name") ?? "").trim();
-  const versionLabel = String(form.get("version_label") ?? "").trim();
-  const songTitle = String(form.get("song_title") ?? "").trim();
-  const composer = String(form.get("composer") ?? "").trim();
-  const tagIds = form
-    .getAll("tag")
-    .map((value) => String(value))
-    .filter(isUuid);
-  const newTags = [
-    ...new Set(
-      String(form.get("new_tags") ?? "")
-        .split(/[,\n;]+/)
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  ].slice(0, 30);
-  const rawCategory = String(form.get("new_tag_category") ?? "");
-  const newTagCategory = isUuid(rawCategory) ? rawCategory : null;
+  const rawInstrument = String(form.get("instrument") ?? "").trim();
+  const tagIds = isUuid(rawInstrument) ? [rawInstrument] : [];
 
   if (!displayName) {
     return backWithError("El nombre de la partitura es obligatorio.");
-  }
-
-  if (isAdmin) {
-    if (!songTitle) {
-      return backWithError("El título de la obra es obligatorio.");
-    }
-
-    const { error: songError } = await auth.supabase.rpc("update_song", {
-      p_song_id: editScore.song_id,
-      p_title: songTitle,
-      p_composer: composer || null,
-    });
-
-    if (songError) {
-      logSupabaseError("No se pudo actualizar la obra", songError);
-      return backWithError(
-        songError.code === "42501"
-          ? "No tienes permiso para editar la obra."
-          : "No se pudo actualizar la obra.",
-      );
-    }
   }
 
   const { error: scoreError } = await auth.supabase.rpc(
@@ -146,10 +164,10 @@ if (authorized && editScore && Astro.request.method === "POST") {
     {
       p_score_id: id,
       p_display_name: displayName,
-      p_version_label: versionLabel || null,
+      p_version_label: null,
       p_tag_ids: tagIds,
-      p_new_tags: newTags,
-      p_new_tag_category: newTagCategory,
+      p_new_tags: [],
+      p_new_tag_category: null,
     },
   );
 
@@ -225,18 +243,25 @@ if (authorized && editScore && Astro.request.method === "POST") {
   return Astro.redirect(`/partitura/${id}?actualizada=1`, 303);
 }
 
-let categories: TagCategory[] = [];
+let instruments: Tag[] = [];
 if (authorized && editScore) {
   try {
-    categories = await getTagCategories();
+    instruments = await getInstrumentTags();
   } catch (error) {
-    logSupabaseError("No se pudieron cargar las etiquetas", error);
+    logSupabaseError("No se pudieron cargar los instrumentos", error);
   }
 }
 
-const selectedTagIds = new Set(editScore?.tag_ids ?? []);
+const instrumentIds = new Set(instruments.map((instrument) => instrument.id));
+const selectedInstrumentId =
+  (editScore?.tag_ids ?? []).find((tagId) => instrumentIds.has(tagId)) ?? "";
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 300 ? rawError : null;
+const ok = Astro.url.searchParams.get("ok");
+const okMessage =
+  ok === "solicitud"
+    ? "Solicitud de eliminación enviada al administrador."
+    : null;
 
 const inputClass =
   "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
@@ -244,7 +269,7 @@ const inputClass =
 
 <BaseLayout
   title="Editar partitura · Coda"
-  description="Edita los datos y el PDF de una partitura."
+  description="Edita el nombre, instrumento y PDF de una partitura."
 >
   <SiteHeader auth={auth} />
 
@@ -289,9 +314,8 @@ const inputClass =
               Editar partitura
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
-              {isAdmin
-                ? "Puedes editar la obra, la partitura, las etiquetas y reemplazar el PDF."
-                : "Puedes editar la partitura y sus etiquetas. El título y el compositor solo los cambia un administrador."}
+              Puedes renombrar la partitura, cambiar su instrumento, reemplazar
+              el PDF o eliminarla.
             </p>
 
             {error && (
@@ -303,47 +327,21 @@ const inputClass =
               </p>
             )}
 
-            <form method="post" enctype="multipart/form-data" class="mt-6 space-y-5">
-              <div class="grid gap-4 sm:grid-cols-2">
-                {isAdmin ? (
-                  <>
-                    <div class="space-y-1.5 sm:col-span-2">
-                      <label for="song_title" class="text-sm font-medium">
-                        Título de la obra
-                      </label>
-                      <input
-                        id="song_title"
-                        name="song_title"
-                        type="text"
-                        required
-                        maxlength="200"
-                        value={editScore.song_title}
-                        class={inputClass}
-                      />
-                    </div>
-                    <div class="space-y-1.5">
-                      <label for="composer" class="text-sm font-medium">
-                        Compositor
-                      </label>
-                      <input
-                        id="composer"
-                        name="composer"
-                        type="text"
-                        maxlength="200"
-                        value={editScore.song_composer ?? ""}
-                        class={inputClass}
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div class="rounded-lg border bg-muted/30 px-3 py-2 text-sm sm:col-span-2">
-                    <p class="font-medium">{editScore.song_title}</p>
-                    <p class="text-muted-foreground">
-                      {editScore.song_composer || "Sin compositor"}
-                    </p>
-                  </div>
-                )}
+            {okMessage && (
+              <p
+                role="status"
+                class="mt-5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+              >
+                {okMessage}
+              </p>
+            )}
 
+            <form
+              method="post"
+              enctype="multipart/form-data"
+              class="mt-6 space-y-5"
+            >
+              <div class="grid gap-4 sm:grid-cols-2">
                 <div class="space-y-1.5">
                   <label for="display_name" class="text-sm font-medium">
                     Nombre de la partitura
@@ -360,87 +358,23 @@ const inputClass =
                 </div>
 
                 <div class="space-y-1.5">
-                  <label for="version_label" class="text-sm font-medium">
-                    Notas / arreglista
-                  </label>
-                  <input
-                    id="version_label"
-                    name="version_label"
-                    type="text"
-                    maxlength="200"
-                    value={editScore.version_label ?? ""}
-                    class={inputClass}
-                  />
-                </div>
-              </div>
-
-              <fieldset class="space-y-2">
-                <legend class="text-sm font-medium">Etiquetas</legend>
-                {categories.length === 0 ? (
-                  <p class="text-sm text-muted-foreground">
-                    No hay etiquetas creadas.
-                  </p>
-                ) : (
-                  <div class="space-y-3">
-                    {categories.map((category) => (
-                      <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {category.name}
-                        </p>
-                        {category.tags.length === 0 ? (
-                          <p class="mt-1 text-xs text-muted-foreground">
-                            Sin etiquetas.
-                          </p>
-                        ) : (
-                          <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
-                            {category.tags.map((tag) => (
-                              <label class="flex items-center gap-2 text-sm">
-                                <input
-                                  type="checkbox"
-                                  name="tag"
-                                  value={tag.id}
-                                  checked={selectedTagIds.has(tag.id)}
-                                  class="size-4 rounded border-input"
-                                />
-                                {tag.name}
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
-
-              <div class="grid gap-4 sm:grid-cols-2">
-                <div class="space-y-1.5">
-                  <label for="new_tags" class="text-sm font-medium">
-                    Añadir etiquetas nuevas
-                  </label>
-                  <input
-                    id="new_tags"
-                    name="new_tags"
-                    type="text"
-                    placeholder="Separadas por comas"
-                    class={inputClass}
-                  />
-                </div>
-                <div class="space-y-1.5">
-                  <label for="new_tag_category" class="text-sm font-medium">
-                    Categoría de las nuevas
+                  <label for="instrument" class="text-sm font-medium">
+                    Instrumento
                   </label>
                   <select
-                    id="new_tag_category"
-                    name="new_tag_category"
+                    id="instrument"
+                    name="instrument"
                     class={inputClass}
                   >
-                    {categories.map((category) => (
+                    <option value="" selected={!selectedInstrumentId}>
+                      Sin asignar
+                    </option>
+                    {instruments.map((instrument) => (
                       <option
-                        value={category.id}
-                        selected={category.slug === "general"}
+                        value={instrument.id}
+                        selected={instrument.id === selectedInstrumentId}
                       >
-                        {category.name}
+                        {instrument.name}
                       </option>
                     ))}
                   </select>
@@ -452,9 +386,6 @@ const inputClass =
                 <p class="mt-1 text-muted-foreground">
                   {editScore.original_filename} ·{" "}
                   {(editScore.size_bytes / (1024 * 1024)).toFixed(2)} MB
-                </p>
-                <p class="mt-1 break-all font-mono text-xs text-muted-foreground">
-                  sha256: {editScore.sha256}
                 </p>
               </div>
 
@@ -485,6 +416,24 @@ const inputClass =
                   Cancelar
                 </a>
               </div>
+            </form>
+
+            <form
+              method="post"
+              class="mt-6 border-t pt-5"
+              onsubmit={
+                isAdmin
+                  ? "return confirm('¿Eliminar definitivamente esta partitura y su PDF? Esta acción no se puede deshacer.');"
+                  : "return confirm('¿Enviar una solicitud de eliminación al administrador?');"
+              }
+            >
+              <input type="hidden" name="action" value="delete" />
+              <button
+                type="submit"
+                class={buttonVariants({ variant: "destructive", size: "lg" })}
+              >
+                {isAdmin ? "Eliminar definitivamente" : "Solicitar eliminación"}
+              </button>
             </form>
           </>
         )

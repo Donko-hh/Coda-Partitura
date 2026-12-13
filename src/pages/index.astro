@@ -1,12 +1,14 @@
 ---
 import FilterPanel from "@/components/FilterPanel.astro";
 import Pagination from "@/components/Pagination.astro";
-import ScoreCard from "@/components/ScoreCard.astro";
 import SearchBar from "@/components/SearchBar.astro";
 import SiteHeader from "@/components/SiteHeader.astro";
+import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile } from "@/lib/auth";
 import {
   getTagCategories,
+  INSTRUMENT_CATEGORY_SLUG,
   PAGE_SIZE,
   searchScores,
 } from "@/lib/catalog";
@@ -34,8 +36,17 @@ try {
   loadError = true;
 }
 
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
+try {
+  auth = await getAuth(Astro.cookies, Astro.request);
+} catch (error) {
+  logSupabaseError("No se pudo comprobar la sesión", error);
+}
+
+const canRead = Boolean(auth?.user && isActiveProfile(auth.profile));
 const activeCategories = categories.filter(
-  (category) => category.tags.length > 0,
+  (category) =>
+    category.slug === INSTRUMENT_CATEGORY_SLUG && category.tags.length > 0,
 );
 const hasNextPage = scores.length === PAGE_SIZE;
 
@@ -50,7 +61,7 @@ const pageHref = (targetPage: number) => {
 ---
 
 <BaseLayout>
-  <SiteHeader widthClass="max-w-6xl" sticky>
+  <SiteHeader auth={auth} widthClass="max-w-6xl" sticky>
     <div class="sm:w-[min(34rem,100%)]">
       <SearchBar q={q} tagIds={tagIds} />
     </div>
@@ -66,7 +77,7 @@ const pageHref = (targetPage: number) => {
           Partituras
         </h1>
         <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Busca por título o compositor y filtra por categoría.
+          PDFs ordenados por nombre. Filtra por instrumento.
         </p>
       </div>
 
@@ -96,31 +107,78 @@ const pageHref = (targetPage: number) => {
       </div>
     )}
 
-    {!loadError && scores.length === 0 && (
-      <div class="rounded-xl border bg-card px-6 py-12 text-center shadow-sm">
-        <p class="text-lg font-semibold">No hay partituras para mostrar</p>
-        <p class="mt-2 text-sm text-muted-foreground">
-          {q
-            ? "Prueba con otra búsqueda o quita algunos filtros."
-            : "Todavía no hay partituras publicadas en el catálogo."}
-        </p>
+    {!loadError && (
+      <div class="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+        <table class="w-full min-w-[36rem] text-left text-sm">
+          <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th scope="col" class="px-4 py-3 font-semibold">Nombre</th>
+              <th scope="col" class="px-4 py-3 font-semibold">
+                Instrumento
+              </th>
+              <th scope="col" class="px-4 py-3 font-semibold">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {scores.length === 0 ? (
+              <tr>
+                <td
+                  colspan="3"
+                  class="px-4 py-10 text-center text-muted-foreground"
+                >
+                  {q
+                    ? "No hay coincidencias. Prueba con otra búsqueda o quita filtros."
+                    : "Todavía no hay partituras publicadas en el catálogo."}
+                </td>
+              </tr>
+            ) : (
+              scores.map((score) => (
+                <tr class="border-b last:border-b-0">
+                  <td class="px-4 py-3">
+                    <a
+                      href={`/partitura/${score.score_id}`}
+                      class="font-medium underline-offset-4 hover:underline"
+                    >
+                      {score.display_name}
+                    </a>
+                  </td>
+                  <td class="px-4 py-3 text-muted-foreground">
+                    {score.instrument || "Sin asignar"}
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <a
+                        href={`/partitura/${score.score_id}`}
+                        class={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        Ver ficha
+                      </a>
+                      {canRead && (
+                        <a
+                          href={`/api/partitura/${score.score_id}/pdf`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class={buttonVariants({ size: "sm" })}
+                        >
+                          PDF
+                        </a>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     )}
 
-    {!loadError && scores.length > 0 && (
-      <>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {scores.map((score) => <ScoreCard score={score} />)}
-        </div>
-
-        {(page > 1 || hasNextPage) && (
-          <Pagination
-            page={page}
-            prevHref={page > 1 ? pageHref(page - 1) : null}
-            nextHref={hasNextPage ? pageHref(page + 1) : null}
-          />
-        )}
-      </>
+    {!loadError && scores.length > 0 && (page > 1 || hasNextPage) && (
+      <Pagination
+        page={page}
+        prevHref={page > 1 ? pageHref(page - 1) : null}
+        nextHref={hasNextPage ? pageHref(page + 1) : null}
+      />
     )}
   </main>
 </BaseLayout>

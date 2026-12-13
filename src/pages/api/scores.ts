@@ -11,144 +11,154 @@ import {
 
 export const prerender = false;
 
-function field(form: FormData, name: string): string {
-  return String(form.get(name) ?? "").trim();
+type UploadResult =
+  | { ok: true; name: string; scoreId: string }
+  | { ok: false; name: string; reason: string };
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
-function parseList(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(/[,\n;]+/)
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  ].slice(0, 30);
+function baseName(filename: string): string {
+  const clean = filename
+    .replace(/^.*[\\/]/, "")
+    .replace(/\.pdf$/i, "")
+    .trim()
+    .slice(0, 200);
+
+  return clean || "Partitura";
 }
 
-export const POST: APIRoute = async ({
-  request,
-  cookies,
-  redirect,
-}) => {
-  const back = (message: string, extra?: Record<string, string>) => {
-    const params = new URLSearchParams({ error: message, ...extra });
-    return redirect(`/subir?${params.toString()}`, 303);
-  };
+function failureReason(error: {
+  code?: string;
+  message?: string;
+}): string {
+  if (error.code === "23505" && error.message?.includes("duplicate_sha256")) {
+    return "ya está registrado en el catálogo";
+  }
 
+  if (error.code === "42501") {
+    return "sin permiso para subir partituras";
+  }
+
+  if (error.code === "22023") {
+    return "datos inválidos";
+  }
+
+  return "error al guardar en la base de datos";
+}
+
+export const POST: APIRoute = async ({ request, cookies }) => {
   if (!isSameOrigin(request)) {
-    return new Response("Origen no permitido.", { status: 403 });
+    return json({ error: "Origen no permitido." }, 403);
   }
 
   const { supabase, user, profile } = await getAuth(cookies, request);
 
   if (!user) {
-    return redirect(
-      `/login?next=${encodeURIComponent("/subir")}`,
-      303,
-    );
+    return json({ error: "Debes iniciar sesión." }, 401);
   }
 
   if (
     !isActiveProfile(profile) ||
     (profile?.role !== "editor" && profile?.role !== "admin")
   ) {
-    return back("No tienes permiso para subir partituras.");
+    return json({ error: "No tienes permiso para subir partituras." }, 403);
   }
 
   const form = await request.formData();
-  const songTitle = field(form, "song_title");
-  const composer = field(form, "composer");
-  const displayName = field(form, "display_name");
-  const versionLabel = field(form, "version_label");
-  const tagIds = form
-    .getAll("tag")
-    .map((value) => String(value))
-    .filter(isUuid);
-  const newTags = parseList(field(form, "new_tags"));
-  const rawCategory = field(form, "new_tag_category");
-  const newTagCategory = isUuid(rawCategory) ? rawCategory : null;
-  const fileEntry = form.get("file");
+  const rawInstrument = String(form.get("instrument") ?? "").trim();
+  const instrumentTagId = isUuid(rawInstrument) ? rawInstrument : null;
 
-  if (!songTitle) {
-    return back("El título es obligatorio.");
+  const files = [...form.getAll("files"), ...form.getAll("file")].filter(
+    (entry): entry is File => entry instanceof File && entry.size > 0,
+  );
+
+  if (files.length === 0) {
+    return json({ error: "Selecciona al menos un archivo PDF." }, 400);
   }
 
-  if (!displayName) {
-    return back("El nombre de la partitura es obligatorio.");
-  }
+  const results: UploadResult[] = [];
 
-  if (!(fileEntry instanceof File) || fileEntry.size === 0) {
-    return back("Selecciona un archivo PDF.");
-  }
+  for (const file of files) {
+    let pdf;
+    try {
+      pdf = await readPdfFile(file);
+    } catch (error) {
+      results.push({
+        ok: false,
+        name: file.name || "archivo",
+        reason:
+          error instanceof Error
+            ? error.message
+            : "no es un PDF válido",
+      });
+      continue;
+    }
 
-  let pdf;
-  try {
-    pdf = await readPdfFile(fileEntry);
-  } catch (error) {
-    return back(
-      error instanceof Error ? error.message : "El archivo no es válido.",
-    );
-  }
+    const displayName = baseName(pdf.originalFilename);
+    const objectKey = crypto.randomUUID();
 
-  const objectKey = crypto.randomUUID();
+    try {
+      await uploadPdfToStorage(objectKey, pdf.bytes);
+    } catch (error) {
+      logSupabaseError("No se pudo subir el PDF a Storage", error);
+      results.push({
+        ok: false,
+        name: pdf.originalFilename,
+        reason: "error al guardar en Storage",
+      });
+      continue;
+    }
 
-  try {
-    await uploadPdfToStorage(objectKey, pdf.bytes);
-  } catch (error) {
-    logSupabaseError("No se pudo subir el PDF a Storage", error);
-    return back("No se pudo subir el archivo. Inténtalo de nuevo.");
-  }
+    const { data, error } = await supabase.rpc("create_score_with_tags", {
+      p_song_title: displayName,
+      p_composer: null,
+      p_display_name: displayName,
+      p_version_label: null,
+      p_r2_key: objectKey,
+      p_sha256: pdf.sha256,
+      p_size_bytes: pdf.size,
+      p_original_filename: pdf.originalFilename,
+      p_tag_ids: instrumentTagId ? [instrumentTagId] : [],
+      p_new_tags: [],
+      p_new_tag_category: null,
+    });
 
-  const { data, error } = await supabase.rpc("create_score_with_tags", {
-    p_song_title: songTitle,
-    p_composer: composer || null,
-    p_display_name: displayName,
-    p_version_label: versionLabel || null,
-    p_r2_key: objectKey,
-    p_sha256: pdf.sha256,
-    p_size_bytes: pdf.size,
-    p_original_filename: pdf.originalFilename,
-    p_tag_ids: tagIds,
-    p_new_tags: newTags,
-    p_new_tag_category: newTagCategory,
-  });
+    if (error) {
+      await removePdfFromStorage(objectKey);
+      logSupabaseError("No se pudo registrar la partitura", error);
+      results.push({
+        ok: false,
+        name: pdf.originalFilename,
+        reason: failureReason(error),
+      });
+      continue;
+    }
 
-  if (error) {
-    await removePdfFromStorage(objectKey);
-
-    if (error.code === "23505" && error.message.includes("duplicate_sha256")) {
-      const existing =
-        typeof error.details === "string" && isUuid(error.details)
-          ? error.details
-          : "";
-
-      return back(
-        "Este PDF ya está registrado en el catálogo.",
-        existing ? { existing } : undefined,
+    if (typeof data !== "string" || !isUuid(data)) {
+      await removePdfFromStorage(objectKey);
+      logSupabaseError(
+        "Respuesta inesperada al crear la partitura",
+        new Error("create_score_with_tags no devolvió un UUID."),
       );
+      results.push({
+        ok: false,
+        name: pdf.originalFilename,
+        reason: "error al guardar en la base de datos",
+      });
+      continue;
     }
 
-    if (error.code === "42501") {
-      return back("No tienes permiso para subir partituras.");
-    }
-
-    if (error.code === "22023") {
-      return back("Revisa los datos: hay algo inválido.");
-    }
-
-    logSupabaseError("No se pudo registrar la partitura", error);
-    return back("No se pudo guardar la partitura. Inténtalo de nuevo.");
+    results.push({ ok: true, name: pdf.originalFilename, scoreId: data });
   }
 
-  if (typeof data !== "string" || !isUuid(data)) {
-    logSupabaseError(
-      "Respuesta inesperada al crear la partitura",
-      new Error("create_score_with_tags no devolvió un UUID."),
-    );
-    await removePdfFromStorage(objectKey);
-    return back("No se pudo guardar la partitura. Inténtalo de nuevo.");
-  }
-
-  return redirect(`/partitura/${data}?subida=1`, 303);
+  return json({
+    results,
+    uploaded: results.filter((result) => result.ok).length,
+    failed: results.filter((result) => !result.ok).length,
+  });
 };

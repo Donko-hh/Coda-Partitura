@@ -56,7 +56,6 @@ if (score && canRead && auth) {
 const justUploaded = Astro.url.searchParams.get("subida") === "1";
 const justUpdated = Astro.url.searchParams.get("actualizada") === "1";
 const loginHref = `/login?next=${encodeURIComponent(`/partitura/${id}`)}`;
-const song = score?.songs ?? null;
 const publishedAt = score
   ? new Intl.DateTimeFormat("es", {
       day: "2-digit",
@@ -67,7 +66,7 @@ const publishedAt = score
 ---
 
 <BaseLayout
-  title={score ? `${song?.title ?? "Partitura"} · Coda` : "Partitura no encontrada · Coda"}
+  title={score ? `${score.display_name} · Coda` : "Partitura no encontrada · Coda"}
   description="Ficha pública de una partitura del catálogo de Coda."
 >
   <SiteHeader auth={auth} />
@@ -90,25 +89,18 @@ const publishedAt = score
           Partitura
         </p>
         <h1 class="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          {song?.title ?? "Sin título"}
+          {score.display_name}
         </h1>
-        <p class="mt-2 text-lg text-muted-foreground">
-          {song?.composer || "Compositor no indicado"}
-        </p>
 
         <dl class="mt-8 grid gap-4 border-t pt-6 sm:grid-cols-2">
           <div>
             <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Nombre de la partitura
-            </dt>
-            <dd class="mt-1 text-sm font-medium">{score.display_name}</dd>
-          </div>
-          <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Versión
+              Instrumento
             </dt>
             <dd class="mt-1 text-sm font-medium">
-              {score.version_label || "No indicada"}
+              {score.instruments.length > 0
+                ? score.instruments.join(", ")
+                : "Sin asignar"}
             </dd>
           </div>
           <div>

@@ -3,10 +3,9 @@ import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile } from "@/lib/auth";
-import { getTagCategories } from "@/lib/catalog";
-import { isUuid } from "@/lib/params";
+import { getInstrumentTags } from "@/lib/catalog";
 import { logSupabaseError } from "@/lib/supabase";
-import type { TagCategory } from "@/lib/types";
+import type { Tag } from "@/lib/types";
 
 export const prerender = false;
 
@@ -32,17 +31,12 @@ if (!authorized) {
   Astro.response.status = 403;
 }
 
-const rawError = Astro.url.searchParams.get("error");
-const error = rawError && rawError.length <= 300 ? rawError : null;
-const rawExisting = Astro.url.searchParams.get("existing");
-const existing = rawExisting && isUuid(rawExisting) ? rawExisting : null;
-
-let categories: TagCategory[] = [];
+let instruments: Tag[] = [];
 if (authorized) {
   try {
-    categories = await getTagCategories();
-  } catch (categoryError) {
-    logSupabaseError("No se pudieron cargar las etiquetas", categoryError);
+    instruments = await getInstrumentTags();
+  } catch (instrumentError) {
+    logSupabaseError("No se pudieron cargar los instrumentos", instrumentError);
   }
 }
 
@@ -52,7 +46,7 @@ const inputClass =
 
 <BaseLayout
   title="Subir partitura · Coda"
-  description="Sube una nueva partitura al catálogo de Coda."
+  description="Sube una o varias partituras al catálogo de Coda."
 >
   <SiteHeader auth={auth} />
 
@@ -78,191 +72,243 @@ const inputClass =
         ) : (
           <>
             <h1 class="mt-2 text-2xl font-semibold tracking-tight">
-              Subir partitura
+              Subir partituras
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
-              PDF de hasta 25 MB. El archivo se valida y se guarda en el
-              almacenamiento privado; nunca se expone una URL directa.
+              Puedes subir un PDF o varios a la vez. Los archivos se guardan en
+              el almacenamiento privado y usan el nombre original del archivo
+              como nombre de la partitura.
             </p>
 
-            {error && (
-              <div
-                role="alert"
-                class="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-              >
-                <p>{error}</p>
-                {existing && (
-                  <p class="mt-1">
-                    <a
-                      href={`/partitura/${existing}`}
-                      class="font-medium underline underline-offset-4"
-                    >
-                      Ver la partitura existente
-                    </a>
-                  </p>
-                )}
-              </div>
+            {instruments.length === 0 && (
+              <p class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                No hay instrumentos configurados. Ejecuta la migración
+                0008_instruments_and_sort.sql en Supabase.
+              </p>
             )}
 
             <form
+              id="upload-form"
               action="/api/scores"
               method="post"
               enctype="multipart/form-data"
               class="mt-6 space-y-5"
             >
-              <div class="grid gap-4 sm:grid-cols-2">
-                <div class="space-y-1.5 sm:col-span-2">
-                  <label for="song_title" class="text-sm font-medium">
-                    Título de la obra
-                  </label>
-                  <input
-                    id="song_title"
-                    name="song_title"
-                    type="text"
-                    required
-                    maxlength="200"
-                    class={inputClass}
-                  />
-                </div>
-
-                <div class="space-y-1.5">
-                  <label for="composer" class="text-sm font-medium">
-                    Compositor
-                  </label>
-                  <input
-                    id="composer"
-                    name="composer"
-                    type="text"
-                    maxlength="200"
-                    class={inputClass}
-                  />
-                </div>
-
-                <div class="space-y-1.5">
-                  <label for="display_name" class="text-sm font-medium">
-                    Nombre de la partitura
-                  </label>
-                  <input
-                    id="display_name"
-                    name="display_name"
-                    type="text"
-                    required
-                    maxlength="200"
-                    placeholder="Ej. Coro SATB"
-                    class={inputClass}
-                  />
-                </div>
-
-                <div class="space-y-1.5 sm:col-span-2">
-                  <label for="version_label" class="text-sm font-medium">
-                    Notas / arreglista
-                  </label>
-                  <input
-                    id="version_label"
-                    name="version_label"
-                    type="text"
-                    maxlength="200"
-                    placeholder="Ej. Arreglo de Juan Pérez"
-                    class={inputClass}
-                  />
-                </div>
-              </div>
-
-              <fieldset class="space-y-2">
-                <legend class="text-sm font-medium">Etiquetas existentes</legend>
-                {categories.length === 0 ? (
-                  <p class="text-sm text-muted-foreground">
-                    No hay etiquetas creadas todavía. Puedes crear una nueva
-                    abajo.
-                  </p>
-                ) : (
-                  <div class="space-y-3">
-                    {categories.map((category) => (
-                      <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {category.name}
-                        </p>
-                        {category.tags.length === 0 ? (
-                          <p class="mt-1 text-xs text-muted-foreground">
-                            Sin etiquetas.
-                          </p>
-                        ) : (
-                          <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
-                            {category.tags.map((tag) => (
-                              <label class="flex items-center gap-2 text-sm">
-                                <input
-                                  type="checkbox"
-                                  name="tag"
-                                  value={tag.id}
-                                  class="size-4 rounded border-input"
-                                />
-                                {tag.name}
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
-
-              <div class="grid gap-4 sm:grid-cols-2">
-                <div class="space-y-1.5">
-                  <label for="new_tags" class="text-sm font-medium">
-                    Nuevas etiquetas
-                  </label>
-                  <input
-                    id="new_tags"
-                    name="new_tags"
-                    type="text"
-                    placeholder="Separadas por comas"
-                    class={inputClass}
-                  />
-                </div>
-
-                <div class="space-y-1.5">
-                  <label for="new_tag_category" class="text-sm font-medium">
-                    Categoría de las nuevas
-                  </label>
-                  <select
-                    id="new_tag_category"
-                    name="new_tag_category"
-                    class={inputClass}
-                  >
-                    {categories.map((category) => (
-                      <option
-                        value={category.id}
-                        selected={category.slug === "general"}
-                      >
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div class="space-y-1.5">
+                <label for="instrument" class="text-sm font-medium">
+                  Instrumento
+                </label>
+                <select
+                  id="instrument"
+                  name="instrument"
+                  class={inputClass}
+                >
+                  <option value="">Sin asignar</option>
+                  {instruments.map((instrument) => (
+                    <option value={instrument.id}>{instrument.name}</option>
+                  ))}
+                </select>
+                <p class="text-xs text-muted-foreground">
+                  Se aplica a todos los archivos de esta subida.
+                </p>
               </div>
 
               <div class="space-y-1.5">
-                <label for="file" class="text-sm font-medium">
-                  Archivo PDF
+                <label for="files" class="text-sm font-medium">
+                  Archivos PDF
                 </label>
-                <input
-                  id="file"
-                  name="file"
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  required
-                  class="block w-full cursor-pointer rounded-md border bg-transparent px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
-                />
+                <div
+                  id="dropzone"
+                  class="rounded-xl border border-dashed bg-muted/30 px-4 py-6 transition-colors"
+                >
+                  <input
+                    id="files"
+                    name="files"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    multiple
+                    class="block w-full cursor-pointer rounded-md border bg-transparent px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+                  />
+                  <p class="mt-2 text-xs text-muted-foreground">
+                    Selecciona o arrastra varios PDFs. Máximo 25 MB por archivo.
+                  </p>
+                </div>
               </div>
 
-              <button type="submit" class={buttonVariants({ size: "lg" })}>
-                Subir partitura
+              <button
+                id="upload-submit"
+                type="submit"
+                class={buttonVariants({ size: "lg" })}
+              >
+                Subir PDFs
               </button>
             </form>
+
+            <section
+              id="upload-summary"
+              hidden
+              role="status"
+              class="mt-6 rounded-xl border bg-muted/30 px-4 py-4"
+            >
+              <p id="upload-summary-title" class="text-sm font-semibold"></p>
+              <ul id="upload-results" class="mt-2 space-y-1"></ul>
+            </section>
           </>
         )
       }
     </div>
   </main>
 </BaseLayout>
+
+<script>
+  type UploadResult =
+    | { ok: true; name: string; scoreId: string }
+    | { ok: false; name: string; reason: string };
+
+  const form = document.getElementById("upload-form");
+  const input = document.getElementById("files");
+  const dropzone = document.getElementById("dropzone");
+  const instrumentField = document.getElementById("instrument");
+  const submitButton = document.getElementById("upload-submit");
+  const summary = document.getElementById("upload-summary");
+  const summaryTitle = document.getElementById("upload-summary-title");
+  const resultsList = document.getElementById("upload-results");
+
+  if (
+    form instanceof HTMLFormElement &&
+    input instanceof HTMLInputElement &&
+    dropzone instanceof HTMLElement &&
+    submitButton instanceof HTMLButtonElement &&
+    summary instanceof HTMLElement &&
+    summaryTitle instanceof HTMLElement &&
+    resultsList instanceof HTMLElement
+  ) {
+    const highlight = "border-primary";
+
+    dropzone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      dropzone.classList.add(highlight);
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove(highlight);
+    });
+
+    dropzone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dropzone.classList.remove(highlight);
+
+      const dropped = event.dataTransfer?.files;
+      if (!dropped || dropped.length === 0) return;
+
+      const transfer = new DataTransfer();
+      for (const file of Array.from(dropped)) {
+        transfer.items.add(file);
+      }
+      input.files = transfer.files;
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const files = input.files ? Array.from(input.files) : [];
+      summary.hidden = false;
+      resultsList.replaceChildren();
+
+      if (files.length === 0) {
+        summaryTitle.textContent = "Selecciona al menos un archivo PDF.";
+        return;
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = "Subiendo...";
+      summaryTitle.textContent = `Subiendo ${files.length} archivo(s)...`;
+
+      const instrument =
+        instrumentField instanceof HTMLSelectElement
+          ? instrumentField.value
+          : "";
+
+      const results: UploadResult[] = [];
+
+      for (const file of files) {
+        const data = new FormData();
+        data.append("files", file);
+        if (instrument) data.append("instrument", instrument);
+
+        try {
+          const response = await fetch("/api/scores", {
+            method: "POST",
+            body: data,
+            headers: { Accept: "application/json" },
+          });
+
+          if (response.status === 401) {
+            window.location.href = "/login?next=%2Fsubir";
+            return;
+          }
+
+          const payload = (await response.json().catch(() => null)) as {
+            results?: UploadResult[];
+            error?: string;
+          } | null;
+
+          if (!payload || !Array.isArray(payload.results)) {
+            throw new Error(
+              payload?.error || "respuesta no válida del servidor",
+            );
+          }
+
+          results.push(...payload.results);
+        } catch (error) {
+          results.push({
+            ok: false,
+            name: file.name || "archivo",
+            reason:
+              error instanceof Error ? error.message : "error de conexión",
+          });
+        }
+      }
+
+      const uploaded = results.filter(
+        (result): result is Extract<UploadResult, { ok: true }> => result.ok,
+      );
+      const failed = results.filter(
+        (result): result is Extract<UploadResult, { ok: false }> => !result.ok,
+      );
+
+      summaryTitle.textContent = `${uploaded.length} de ${results.length} archivos subidos correctamente.`;
+
+      for (const result of results) {
+        const item = document.createElement("li");
+        item.className = result.ok
+          ? "text-sm"
+          : "text-sm text-destructive";
+
+        if (result.ok) {
+          const link = document.createElement("a");
+          link.href = `/partitura/${result.scoreId}`;
+          link.className = "font-medium underline underline-offset-4";
+          link.textContent = result.name;
+          item.appendChild(link);
+          item.appendChild(
+            document.createTextNode(": subida correctamente."),
+          );
+        } else {
+          item.textContent = `${result.name}: ${result.reason}`;
+        }
+
+        resultsList.appendChild(item);
+      }
+
+      if (files.length === 1 && uploaded.length === 1 && failed.length === 0) {
+        window.location.href = `/partitura/${uploaded[0].scoreId}?subida=1`;
+        return;
+      }
+
+      input.value = "";
+      submitButton.disabled = false;
+      submitButton.textContent = "Subir PDFs";
+    });
+  }
+</script>
