@@ -11,6 +11,7 @@ import {
   searchScores,
 } from "@/lib/catalog";
 import { parsePage, parseTagIds } from "@/lib/params";
+import { logSupabaseError } from "@/lib/supabase";
 import type { ScoreSearchRow, TagCategory } from "@/lib/types";
 
 export const prerender = false;
@@ -29,7 +30,7 @@ try {
     getTagCategories(),
   ]);
 } catch (error) {
-  console.error("No se pudo cargar el catálogo", error);
+  logSupabaseError("No se pudo cargar el catálogo", error);
   loadError = true;
 }
 

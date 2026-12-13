@@ -1,4 +1,4 @@
-import { getSupabase } from "@/lib/supabase";
+import { getSupabase, logSupabaseError } from "@/lib/supabase";
 import type { ScoreDetail, ScoreSearchRow, TagCategory } from "@/lib/types";
 
 export const PAGE_SIZE = 30;
@@ -8,8 +8,9 @@ export async function searchScores(input: {
   tagIds: string[];
   page: number;
 }): Promise<ScoreSearchRow[]> {
+  const query = input.query.trim();
   const { data, error } = await getSupabase().rpc("search_scores", {
-    p_query: input.query || null,
+    p_query: query || null,
     p_tag_ids: input.tagIds.length > 0 ? input.tagIds : null,
     p_page: input.page,
   });
@@ -25,7 +26,10 @@ export async function getTagCategories(): Promise<TagCategory[]> {
     .order("display_order", { ascending: true })
     .order("name", { ascending: true });
 
-  if (error) return [];
+  if (error) {
+    logSupabaseError("No se pudieron cargar las categorías", error);
+    return [];
+  }
 
   return ((data ?? []) as TagCategory[]).map((category) => ({
     ...category,
@@ -42,7 +46,12 @@ export async function getScoreById(id: string): Promise<ScoreDetail | null> {
     .eq("id", id)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error) {
+    logSupabaseError("No se pudo cargar la partitura", error);
+    return null;
+  }
+
+  if (!data) return null;
 
   const row = data as unknown as Omit<ScoreDetail, "songs"> & {
     songs: ScoreDetail["songs"] | ScoreDetail["songs"][];

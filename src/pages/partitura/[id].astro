@@ -4,11 +4,21 @@ import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getScoreById } from "@/lib/catalog";
 import { isUuid } from "@/lib/params";
+import { logSupabaseError } from "@/lib/supabase";
+import type { ScoreDetail } from "@/lib/types";
 
 export const prerender = false;
 
 const id = Astro.params.id ?? "";
-const score = isUuid(id) ? await getScoreById(id) : null;
+let score: ScoreDetail | null = null;
+
+if (isUuid(id)) {
+  try {
+    score = await getScoreById(id);
+  } catch (error) {
+    logSupabaseError("No se pudo cargar la partitura", error);
+  }
+}
 
 if (!score) {
   Astro.response.status = 404;

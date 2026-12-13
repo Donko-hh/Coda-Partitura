@@ -8,6 +8,7 @@
     "build": "cf build",
     "preview": "astro preview",
     "check": "astro check",
+    "predeploy": "node scripts/validate-secrets.mjs",
     "deploy": "cf deploy --secrets-file .secrets",
     "deploy:dry": "cf deploy --dry-run"
   },
