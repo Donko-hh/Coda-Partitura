@@ -17,6 +17,12 @@ export type Tag = {
   slug: string;
 };
 
+export type Collection = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
 export type TagCategory = {
   id: string;
   name: string;

@@ -1,17 +1,38 @@
 ---
-import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
-import { getInstrumentTags } from "@/lib/catalog";
+import {
+  getInstrumentTags,
+  INSTRUMENT_CATEGORY_SLUG,
+} from "@/lib/catalog";
 import { isUuid } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
-import type { Tag } from "@/lib/types";
+import type { Collection, Tag } from "@/lib/types";
 import { removePdfFromStorage } from "@/lib/uploads";
 
 export const prerender = false;
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
+
+const ADMIN_TABS = [
+  "partituras",
+  "colecciones",
+  "usuarios",
+  "colaboradores",
+  "instrumentos",
+  "trazabilidad",
+] as const;
+
+type AdminTab = (typeof ADMIN_TABS)[number];
+
+const isAdminTab = (value: string | null): value is AdminTab =>
+  Boolean(value && ADMIN_TABS.includes(value as AdminTab));
+
+const requestedTab = Astro.url.searchParams.get("tab");
+const activeTab: AdminTab = isAdminTab(requestedTab)
+  ? requestedTab
+  : "partituras";
 
 let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
 try {
@@ -21,7 +42,10 @@ try {
 }
 
 if (!auth?.user) {
-  return Astro.redirect(`/login?next=${encodeURIComponent("/admin")}`, 303);
+  return Astro.redirect(
+    `/login?next=${encodeURIComponent(`/admin?tab=${activeTab}`)}`,
+    303,
+  );
 }
 
 const authorized = Boolean(
@@ -76,26 +100,50 @@ type AdminCollaboratorRow = {
   created_at: string;
 };
 
+type CollectionMembershipRow = {
+  collection_id: string;
+  score_id: string;
+};
+
+const slugify = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+
 if (authorized && Astro.request.method === "POST") {
   if (!isSameOrigin(Astro.request)) {
     return Astro.redirect(
-      `/admin?error=${encodeURIComponent("Origen no permitido.")}`,
+      `/admin?tab=${activeTab}&error=${encodeURIComponent("Origen no permitido.")}`,
       303,
     );
   }
 
   const form = await Astro.request.formData();
   const action = String(form.get("action") ?? "");
+  const postedTab = form.get("tab");
+  const tab: AdminTab = isAdminTab(
+    typeof postedTab === "string" ? postedTab : null,
+  )
+    ? (postedTab as AdminTab)
+    : activeTab;
+
+  const redirectWith = (params: Record<string, string>) => {
+    const search = new URLSearchParams({ tab, ...params });
+    return Astro.redirect(`/admin?${search.toString()}`, 303);
+  };
+  const fail = (message: string) => redirectWith({ error: message });
+  const succeed = (ok: string) => redirectWith({ ok });
 
   if (action === "role") {
     const userId = String(form.get("user_id") ?? "");
     const role = String(form.get("role") ?? "");
 
     if (!isUuid(userId) || (role !== "viewer" && role !== "editor")) {
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("Usuario o rol no válido.")}`,
-        303,
-      );
+      return fail("Usuario o rol no válido.");
     }
 
     const { error } = await auth.supabase.rpc("update_user_role", {
@@ -105,16 +153,16 @@ if (authorized && Astro.request.method === "POST") {
 
     if (error) {
       logSupabaseError("No se pudo cambiar el rol", error);
-      const message =
+      return fail(
         error.code === "P0001"
           ? "No puedes cambiar tu propio rol de administrador."
           : error.code === "42501"
             ? "No tienes permiso para cambiar roles."
-            : "No se pudo cambiar el rol.";
-      return Astro.redirect(`/admin?error=${encodeURIComponent(message)}`, 303);
+            : "No se pudo cambiar el rol.",
+      );
     }
 
-    return Astro.redirect(`/admin?ok=rol`, 303);
+    return succeed("rol");
   }
 
   if (action === "collaborator_create") {
@@ -122,17 +170,11 @@ if (authorized && Astro.request.method === "POST") {
     const church = String(form.get("church") ?? "").trim();
 
     if (!name || !church) {
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("Nombre e iglesia son obligatorios.")}`,
-        303,
-      );
+      return fail("Nombre e iglesia son obligatorios.");
     }
 
     if (name.length > 120 || church.length > 160) {
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("Nombre o iglesia demasiado largos.")}`,
-        303,
-      );
+      return fail("Nombre o iglesia demasiado largos.");
     }
 
     const { error } = await auth.supabase.from("collaborators").insert({
@@ -142,23 +184,17 @@ if (authorized && Astro.request.method === "POST") {
 
     if (error) {
       logSupabaseError("No se pudo agregar el colaborador", error);
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("No se pudo agregar el colaborador.")}`,
-        303,
-      );
+      return fail("No se pudo agregar el colaborador.");
     }
 
-    return Astro.redirect(`/admin?ok=colaborador`, 303);
+    return succeed("colaborador");
   }
 
   if (action === "collaborator_delete") {
     const collaboratorId = String(form.get("collaborator_id") ?? "");
 
     if (!isUuid(collaboratorId)) {
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("Colaborador no válido.")}`,
-        303,
-      );
+      return fail("Colaborador no válido.");
     }
 
     const { error } = await auth.supabase
@@ -168,22 +204,233 @@ if (authorized && Astro.request.method === "POST") {
 
     if (error) {
       logSupabaseError("No se pudo eliminar el colaborador", error);
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("No se pudo eliminar el colaborador.")}`,
-        303,
+      return fail("No se pudo eliminar el colaborador.");
+    }
+
+    return succeed("colaborador_eliminado");
+  }
+
+  if (action === "collection_create") {
+    const name = String(form.get("name") ?? "").trim();
+    const slug = slugify(name);
+
+    if (!name) {
+      return fail("El nombre de la colección es obligatorio.");
+    }
+
+    if (name.length > 120 || !slug) {
+      return fail("Nombre de colección no válido.");
+    }
+
+    const { error } = await auth.supabase
+      .from("collections")
+      .insert({ name, slug });
+
+    if (error) {
+      logSupabaseError("No se pudo crear la colección", error);
+      return fail(
+        error.code === "23505"
+          ? "Ya existe una colección con ese nombre."
+          : "No se pudo crear la colección.",
       );
     }
 
-    return Astro.redirect(`/admin?ok=colaborador_eliminado`, 303);
+    return succeed("coleccion_creada");
+  }
+
+  if (action === "collection_rename") {
+    const collectionId = String(form.get("collection_id") ?? "");
+    const name = String(form.get("name") ?? "").trim();
+
+    if (!isUuid(collectionId) || !name) {
+      return fail("Colección o nombre no válido.");
+    }
+
+    if (name.length > 120) {
+      return fail("El nombre de la colección es demasiado largo.");
+    }
+
+    const { error } = await auth.supabase
+      .from("collections")
+      .update({ name })
+      .eq("id", collectionId);
+
+    if (error) {
+      logSupabaseError("No se pudo renombrar la colección", error);
+      return fail("No se pudo renombrar la colección.");
+    }
+
+    return succeed("coleccion_renombrada");
+  }
+
+  if (action === "collection_delete") {
+    const collectionId = String(form.get("collection_id") ?? "");
+
+    if (!isUuid(collectionId)) {
+      return fail("Colección no válida.");
+    }
+
+    const { error } = await auth.supabase
+      .from("collections")
+      .delete()
+      .eq("id", collectionId);
+
+    if (error) {
+      logSupabaseError("No se pudo eliminar la colección", error);
+      return fail("No se pudo eliminar la colección.");
+    }
+
+    return succeed("coleccion_eliminada");
+  }
+
+  if (action === "collection_scores") {
+    const collectionId = String(form.get("collection_id") ?? "");
+    const scoreIds = [
+      ...new Set(
+        form
+          .getAll("score_ids")
+          .map((value) => String(value ?? "").trim())
+          .filter(isUuid),
+      ),
+    ];
+
+    if (!isUuid(collectionId)) {
+      return fail("Colección no válida.");
+    }
+
+    const { data: existingRows, error: existingError } = await auth.supabase
+      .from("collection_scores")
+      .select("score_id")
+      .eq("collection_id", collectionId);
+
+    if (existingError) {
+      logSupabaseError(
+        "No se pudieron leer las partituras actuales",
+        existingError,
+      );
+      return fail("No se pudo actualizar la colección.");
+    }
+
+    const existingIds = new Set(
+      (existingRows ?? []).map((row: { score_id: string }) => row.score_id),
+    );
+    const desiredIds = new Set(scoreIds);
+    const toRemove = [...existingIds].filter(
+      (scoreId) => !desiredIds.has(scoreId),
+    );
+    const toAdd = scoreIds.filter((scoreId) => !existingIds.has(scoreId));
+
+    if (toRemove.length > 0) {
+      const { error: removeError } = await auth.supabase
+        .from("collection_scores")
+        .delete()
+        .eq("collection_id", collectionId)
+        .in("score_id", toRemove);
+
+      if (removeError) {
+        logSupabaseError("No se pudieron quitar partituras", removeError);
+        return fail("No se pudieron actualizar las partituras.");
+      }
+    }
+
+    if (toAdd.length > 0) {
+      const { error: insertError } = await auth.supabase
+        .from("collection_scores")
+        .insert(
+          toAdd.map((scoreId) => ({
+            collection_id: collectionId,
+            score_id: scoreId,
+          })),
+        );
+
+      if (insertError) {
+        logSupabaseError("No se pudieron asignar partituras", insertError);
+        return fail("No se pudieron asignar las partituras.");
+      }
+    }
+
+    return succeed("coleccion_asignada");
+  }
+
+  if (action === "instrument_create") {
+    const name = String(form.get("name") ?? "").trim();
+    const slug = slugify(name);
+
+    if (!name || name.length > 80 || !slug) {
+      return fail("Nombre de instrumento no válido.");
+    }
+
+    const { data: category, error: categoryError } = await auth.supabase
+      .from("tag_categories")
+      .select("id")
+      .eq("slug", INSTRUMENT_CATEGORY_SLUG)
+      .maybeSingle();
+
+    if (categoryError || !category) {
+      logSupabaseError(
+        "No se pudo encontrar la categoría de instrumentos",
+        categoryError,
+      );
+      return fail("No se pudo encontrar la categoría de instrumentos.");
+    }
+
+    const { error } = await auth.supabase.from("tags").insert({
+      category_id: category.id,
+      name,
+      slug,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo agregar el instrumento", error);
+      return fail(
+        error.code === "23505"
+          ? "Ya existe un instrumento con ese nombre."
+          : "No se pudo agregar el instrumento.",
+      );
+    }
+
+    return succeed("instrumento_agregado");
+  }
+
+  if (action === "instrument_delete") {
+    const instrumentId = String(form.get("instrument_id") ?? "");
+
+    if (!isUuid(instrumentId)) {
+      return fail("Instrumento no válido.");
+    }
+
+    const { data: category, error: categoryError } = await auth.supabase
+      .from("tag_categories")
+      .select("id")
+      .eq("slug", INSTRUMENT_CATEGORY_SLUG)
+      .maybeSingle();
+
+    if (categoryError || !category) {
+      logSupabaseError(
+        "No se pudo encontrar la categoría de instrumentos",
+        categoryError,
+      );
+      return fail("No se pudo encontrar la categoría de instrumentos.");
+    }
+
+    const { error } = await auth.supabase
+      .from("tags")
+      .delete()
+      .eq("id", instrumentId)
+      .eq("category_id", category.id);
+
+    if (error) {
+      logSupabaseError("No se pudo eliminar el instrumento", error);
+      return fail("No se pudo eliminar el instrumento.");
+    }
+
+    return succeed("instrumento_eliminado");
   }
 
   const scoreId = String(form.get("score_id") ?? "");
 
   if (!isUuid(scoreId)) {
-    return Astro.redirect(
-      `/admin?error=${encodeURIComponent("Partitura no válida.")}`,
-      303,
-    );
+    return fail("Partitura no válida.");
   }
 
   if (action === "update") {
@@ -192,10 +439,7 @@ if (authorized && Astro.request.method === "POST") {
     const tagIds = isUuid(rawInstrument) ? [rawInstrument] : [];
 
     if (!displayName) {
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("El nombre es obligatorio.")}`,
-        303,
-      );
+      return fail("El nombre es obligatorio.");
     }
 
     const { error } = await auth.supabase.rpc("update_score_with_tags", {
@@ -209,16 +453,16 @@ if (authorized && Astro.request.method === "POST") {
 
     if (error) {
       logSupabaseError("No se pudo actualizar la partitura", error);
-      const message =
+      return fail(
         error.code === "42501"
           ? "No tienes permiso para actualizar la partitura."
           : error.code === "22023"
             ? "Revisa los datos: hay algo inválido."
-            : "No se pudo actualizar la partitura.";
-      return Astro.redirect(`/admin?error=${encodeURIComponent(message)}`, 303);
+            : "No se pudo actualizar la partitura.",
+      );
     }
 
-    return Astro.redirect(`/admin?ok=actualizada`, 303);
+    return succeed("actualizada");
   }
 
   if (action === "archive") {
@@ -228,13 +472,10 @@ if (authorized && Astro.request.method === "POST") {
 
     if (error) {
       logSupabaseError("No se pudo archivar la partitura", error);
-      return Astro.redirect(
-        `/admin?error=${encodeURIComponent("No se pudo archivar la partitura.")}`,
-        303,
-      );
+      return fail("No se pudo archivar la partitura.");
     }
 
-    return Astro.redirect(`/admin?ok=archivada`, 303);
+    return succeed("archivada");
   }
 
   if (action === "delete") {
@@ -243,25 +484,22 @@ if (authorized && Astro.request.method === "POST") {
     });
 
     if (error) {
-      const message =
+      logSupabaseError("No se pudo purgar la partitura", error);
+      return fail(
         error.code === "P0001"
           ? "Archiva la partitura antes de eliminarla definitivamente."
-          : "No se pudo eliminar la partitura.";
-      logSupabaseError("No se pudo purgar la partitura", error);
-      return Astro.redirect(`/admin?error=${encodeURIComponent(message)}`, 303);
+          : "No se pudo eliminar la partitura.",
+      );
     }
 
     if (typeof data === "string" && isUuid(data)) {
       await removePdfFromStorage(data);
     }
 
-    return Astro.redirect(`/admin?ok=eliminada`, 303);
+    return succeed("eliminada");
   }
 
-  return Astro.redirect(
-    `/admin?error=${encodeURIComponent("Acción no reconocida.")}`,
-    303,
-  );
+  return fail("Acción no reconocida.");
 }
 
 let scores: AdminScoreRow[] = [];
@@ -269,10 +507,13 @@ let instruments: Tag[] = [];
 let users: AdminUserRow[] = [];
 let auditLogs: AuditLogRow[] = [];
 let collaborators: AdminCollaboratorRow[] = [];
+let collections: Collection[] = [];
+let memberships: CollectionMembershipRow[] = [];
 let loadError = false;
 let usersLoadError = false;
 let auditLoadError = false;
 let collaboratorsLoadError = false;
+let collectionsLoadError = false;
 
 if (authorized) {
   const [
@@ -281,6 +522,8 @@ if (authorized) {
     usersResult,
     auditResult,
     collaboratorsResult,
+    collectionsResult,
+    membershipResult,
   ] = await Promise.all([
     auth.supabase.rpc("admin_list_scores", { p_limit: 300, p_offset: 0 }),
     getInstrumentTags(),
@@ -290,10 +533,20 @@ if (authorized) {
       .from("collaborators")
       .select("id,name,church,created_at")
       .order("created_at", { ascending: false }),
+    auth.supabase
+      .from("collections")
+      .select("id,name,slug")
+      .order("name", { ascending: true }),
+    auth.supabase
+      .from("collection_scores")
+      .select("collection_id,score_id"),
   ]);
 
   if (scoresResult.error) {
-    logSupabaseError("No se pudo cargar el panel de partituras", scoresResult.error);
+    logSupabaseError(
+      "No se pudo cargar el panel de partituras",
+      scoresResult.error,
+    );
     loadError = true;
   } else {
     scores = (scoresResult.data ?? []) as AdminScoreRow[];
@@ -325,7 +578,39 @@ if (authorized) {
     collaborators = (collaboratorsResult.data ??
       []) as AdminCollaboratorRow[];
   }
+
+  if (collectionsResult.error) {
+    logSupabaseError(
+      "No se pudieron cargar las colecciones",
+      collectionsResult.error,
+    );
+    collectionsLoadError = true;
+  } else {
+    collections = (collectionsResult.data ?? []) as Collection[];
+  }
+
+  if (membershipResult.error) {
+    logSupabaseError(
+      "No se pudieron cargar las asignaciones de colecciones",
+      membershipResult.error,
+    );
+  } else {
+    memberships = (membershipResult.data ??
+      []) as CollectionMembershipRow[];
+  }
 }
+
+const membershipsByCollection = new Map<string, Set<string>>();
+for (const membership of memberships) {
+  const set = membershipsByCollection.get(membership.collection_id) ?? new Set();
+  set.add(membership.score_id);
+  membershipsByCollection.set(membership.collection_id, set);
+}
+
+const collectionViews = collections.map((collection) => ({
+  ...collection,
+  scoreIds: membershipsByCollection.get(collection.id) ?? new Set<string>(),
+}));
 
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 300 ? rawError : null;
@@ -343,7 +628,19 @@ const okMessage =
             ? "Colaborador agregado."
             : ok === "colaborador_eliminado"
               ? "Colaborador eliminado."
-              : null;
+              : ok === "coleccion_creada"
+                ? "Colección creada."
+                : ok === "coleccion_renombrada"
+                  ? "Colección renombrada."
+                  : ok === "coleccion_eliminada"
+                    ? "Colección eliminada."
+                    : ok === "coleccion_asignada"
+                      ? "Partituras de la colección actualizadas."
+                      : ok === "instrumento_agregado"
+                        ? "Instrumento agregado."
+                        : ok === "instrumento_eliminado"
+                          ? "Instrumento eliminado."
+                          : null;
 
 const dateFormat = new Intl.DateTimeFormat("es", {
   day: "2-digit",
@@ -390,220 +687,1052 @@ const roleLabel = (role: string) => {
   return "Usuario";
 };
 
+const sidebarCounts: Record<AdminTab, number | null> = {
+  partituras: scores.length,
+  colecciones: collections.length,
+  usuarios: users.length,
+  colaboradores: collaborators.length,
+  instrumentos: instruments.length,
+  trazabilidad: null,
+};
+
+const tabMeta: Record<AdminTab, { title: string; description: string }> = {
+  partituras: {
+    title: "Partituras",
+    description:
+      "Renombra, reasigna instrumentos, reemplaza el PDF, archiva o elimina registros.",
+  },
+  colecciones: {
+    title: "Colecciones públicas",
+    description:
+      "Crea repertorios por coro o himnario y decide qué partituras pertenecen a cada uno.",
+  },
+  usuarios: {
+    title: "Usuarios y roles",
+    description:
+      "Cambia entre usuario (solo lectura) y editor (puede subir y editar PDFs).",
+  },
+  colaboradores: {
+    title: "Colaboradores",
+    description:
+      "Iglesias y congregaciones visibles en la página pública de colaboradores.",
+  },
+  instrumentos: {
+    title: "Instrumentos",
+    description:
+      "Agrega o elimina instrumentos disponibles en el catálogo y en la edición.",
+  },
+  trazabilidad: {
+    title: "Trazabilidad",
+    description:
+      "Últimos movimientos del sistema, del más reciente al más antiguo.",
+  },
+};
+
 const inputClass =
   "flex h-9 w-full min-w-[11rem] rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 const selectClass =
   "flex h-9 w-full min-w-[10rem] rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const tabLinkBase =
+  "flex shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors md:w-full";
 ---
 
 <BaseLayout
   title="Panel Admin · Coda"
   description="Panel de administración del catálogo de Coda."
 >
-  <SiteHeader auth={auth} widthClass="max-w-6xl" />
+  <div class="min-h-screen bg-slate-50">
+    <header class="border-b border-white/10 bg-[#18181b] text-slate-100">
+      <div
+        class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6"
+      >
+        <div class="flex items-center gap-3">
+          <a
+            href="/"
+            class="text-lg font-semibold tracking-tight text-white"
+          >
+            Coda
+          </a>
+          <span
+            class="inline-flex items-center rounded-full bg-amber-400/15 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-amber-300 ring-1 ring-inset ring-amber-400/40"
+          >
+            Admin
+          </span>
+        </div>
 
-  <main id="contenido" class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-          Administración
-        </p>
-        <h1 class="mt-1 text-3xl font-semibold tracking-tight">Panel Admin</h1>
-        <p class="mt-2 text-sm text-muted-foreground">
-          Renombra partituras, cambia su instrumento, archiva o elimina registros.
-        </p>
-      </div>
-      {
-        authorized && (
-          <div class="flex flex-wrap gap-2">
-            <a href="/subir" class={buttonVariants()}>
-              Subir partitura
-            </a>
-            <a
-              href="/admin/invitar"
-              class={buttonVariants({ variant: "outline" })}
+        <nav
+          aria-label="Accesos rápidos del panel"
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
+        >
+          <a
+            href="/"
+            class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
+          >
+            Catálogo
+          </a>
+          <a
+            href="/subir"
+            class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
+          >
+            Subir partitura
+          </a>
+          <a
+            href="/admin/invitar"
+            class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
+          >
+            Invitar usuario
+          </a>
+          <form action="/api/auth/logout" method="post">
+            <button
+              type="submit"
+              class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
             >
-              Invitar usuario
+              Cerrar sesión
+            </button>
+          </form>
+        </nav>
+      </div>
+    </header>
+
+    <div
+      class="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-6 md:py-8"
+    >
+      <aside
+        class="rounded-2xl bg-[#1e293b] p-2 text-slate-100 shadow-sm md:sticky md:top-4 md:self-start"
+      >
+        <p
+          class="hidden px-3 pb-2 pt-2 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-400 md:block"
+        >
+          Modo Admin
+        </p>
+        <nav
+          aria-label="Secciones del panel"
+          class="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0"
+        >
+          {ADMIN_TABS.map((tab) => (
+            <a
+              href={`/admin?tab=${tab}`}
+              aria-current={activeTab === tab ? "page" : undefined}
+              class:list={[
+                tabLinkBase,
+                activeTab === tab
+                  ? "bg-white/10 text-white ring-1 ring-inset ring-white/15"
+                  : "text-slate-300 hover:bg-white/5 hover:text-white",
+              ]}
+            >
+              <span class="whitespace-nowrap">
+                {tab === "partituras"
+                  ? "Partituras"
+                  : tab === "colecciones"
+                    ? "Colecciones"
+                    : tab === "usuarios"
+                      ? "Usuarios y roles"
+                      : tab === "colaboradores"
+                        ? "Colaboradores"
+                        : tab === "instrumentos"
+                          ? "Instrumentos"
+                          : "Trazabilidad"}
+              </span>
+              {sidebarCounts[tab] !== null && (
+                <span
+                  class:list={[
+                    "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold",
+                    activeTab === tab
+                      ? "bg-white/15 text-white"
+                      : "bg-white/5 text-slate-400",
+                  ]}
+                >
+                  {sidebarCounts[tab]}
+                </span>
+              )}
+            </a>
+          ))}
+        </nav>
+      </aside>
+
+      <main id="contenido" class="min-w-0">
+        {!authorized ? (
+          <div
+            class="rounded-2xl border bg-white p-8 text-center shadow-sm"
+          >
+            <h1 class="text-2xl font-semibold tracking-tight">
+              Acceso denegado
+            </h1>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Esta página solo está disponible para administradores activos.
+            </p>
+            <a
+              href="/"
+              class={`${buttonVariants({ variant: "outline" })} mt-6`}
+            >
+              Volver al catálogo
             </a>
           </div>
-        )
-      }
-    </div>
-
-    {
-      !authorized ? (
-        <div class="mt-8 rounded-2xl border bg-card p-8 text-center shadow-sm">
-          <h2 class="text-2xl font-semibold tracking-tight">Acceso denegado</h2>
-          <p class="mt-2 text-sm text-muted-foreground">
-            Esta página solo está disponible para administradores activos.
-          </p>
-          <a href="/" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
-            Volver al catálogo
-          </a>
-        </div>
-      ) : (
-        <>
-          {error && (
-            <p
-              role="alert"
-              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        ) : (
+          <>
+            <div
+              class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
             >
-              {error}
-            </p>
-          )}
+              <div>
+                <p
+                  class="text-xs font-semibold uppercase tracking-[0.18em] text-primary"
+                >
+                  Modo Admin
+                </p>
+                <h1 class="mt-1 text-3xl font-semibold tracking-tight">
+                  {tabMeta[activeTab].title}
+                </h1>
+                <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
+                  {tabMeta[activeTab].description}
+                </p>
+              </div>
 
-          {okMessage && (
-            <p
-              role="status"
-              class="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
-            >
-              {okMessage}
-            </p>
-          )}
+              <div class="flex flex-wrap gap-2">
+                <a href="/subir" class={buttonVariants()}>
+                  Subir partitura
+                </a>
+                <a
+                  href="/admin/invitar"
+                  class={buttonVariants({ variant: "outline" })}
+                >
+                  Invitar usuario
+                </a>
+              </div>
+            </div>
 
-          {loadError ? (
-            <p
-              role="alert"
-              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            >
-              No se pudo cargar la lista de partituras.
-            </p>
-          ) : (
-            <div class="mt-6 overflow-x-auto rounded-2xl border bg-card shadow-sm">
-              <table class="w-full min-w-[64rem] text-left text-sm">
-                <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th scope="col" class="px-4 py-3 font-semibold">Nombre</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">
-                      Instrumento
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">
-                      Estado
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">
-                      Subida
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">
-                      Acciones
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scores.length === 0 ? (
-                    <tr>
-                      <td
-                        colspan="5"
-                        class="px-4 py-10 text-center text-muted-foreground"
+            {error && (
+              <p
+                role="alert"
+                class="mt-6 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
+
+            {okMessage && (
+              <p
+                role="status"
+                class="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+              >
+                {okMessage}
+              </p>
+            )}
+
+            {activeTab === "partituras" && (
+              <section class="mt-6">
+                {loadError ? (
+                  <p
+                    role="alert"
+                    class="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                  >
+                    No se pudo cargar la lista de partituras.
+                  </p>
+                ) : (
+                  <div
+                    class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                  >
+                    <table class="w-full min-w-[64rem] text-left text-sm">
+                      <thead
+                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
                       >
-                        No hay partituras registradas.
-                      </td>
-                    </tr>
-                  ) : (
-                    scores.map((score) => (
-                      <tr class="border-b last:border-b-0 align-top">
-                        <td class="px-4 py-3">
+                        <tr>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Nombre
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Instrumento
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Estado
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Subida
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Acciones
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {scores.length === 0 ? (
+                          <tr>
+                            <td
+                              colspan="5"
+                              class="px-4 py-10 text-center text-muted-foreground"
+                            >
+                              No hay partituras registradas.
+                            </td>
+                          </tr>
+                        ) : (
+                          scores.map((score) => (
+                            <tr class="border-b last:border-b-0 align-top">
+                              <td class="px-4 py-3">
+                                <input
+                                  form={`update-${score.score_id}`}
+                                  name="display_name"
+                                  type="text"
+                                  required
+                                  maxlength="200"
+                                  value={score.display_name}
+                                  class={inputClass}
+                                  aria-label={`Nombre de ${score.display_name}`}
+                                />
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                  {score.original_filename || "Sin archivo"} ·{" "}
+                                  {formatSize(score.size_bytes)}
+                                </p>
+                              </td>
+                              <td class="px-4 py-3">
+                                <select
+                                  form={`update-${score.score_id}`}
+                                  name="instrument"
+                                  class={selectClass}
+                                  aria-label={`Instrumento de ${score.display_name}`}
+                                >
+                                  <option
+                                    value=""
+                                    selected={!score.instrument_tag_id}
+                                  >
+                                    Sin asignar
+                                  </option>
+                                  {instruments.map((instrument) => (
+                                    <option
+                                      value={instrument.id}
+                                      selected={
+                                        instrument.id === score.instrument_tag_id
+                                      }
+                                    >
+                                      {instrument.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td class="px-4 py-3">
+                                <div class="flex flex-col gap-1">
+                                  <span
+                                    class="w-fit rounded-full border px-2 py-0.5 text-xs"
+                                  >
+                                    {score.score_status === "published"
+                                      ? "Publicada"
+                                      : "Retirada"}
+                                  </span>
+                                  {score.deleted_at && (
+                                    <span
+                                      class="w-fit rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs text-destructive"
+                                    >
+                                      Archivada
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td
+                                class="px-4 py-3 text-xs text-muted-foreground"
+                              >
+                                <p>{formatDate(score.created_at)}</p>
+                                <p>{score.uploaded_by_name || "—"}</p>
+                              </td>
+                              <td class="px-4 py-3">
+                                <div
+                                  class="flex flex-wrap items-center gap-2"
+                                >
+                                  <form
+                                    id={`update-${score.score_id}`}
+                                    method="post"
+                                  >
+                                    <input
+                                      type="hidden"
+                                      name="action"
+                                      value="update"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="tab"
+                                      value="partituras"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="score_id"
+                                      value={score.score_id}
+                                    />
+                                    <button
+                                      type="submit"
+                                      class={buttonVariants({ size: "sm" })}
+                                    >
+                                      Guardar
+                                    </button>
+                                  </form>
+
+                                  <a
+                                    href={`/partitura/${score.score_id}/editar`}
+                                    class={buttonVariants({
+                                      variant: "outline",
+                                      size: "sm",
+                                    })}
+                                  >
+                                    Editar / Reemplazar PDF
+                                  </a>
+
+                                  {score.deleted_at ? (
+                                    <form
+                                      method="post"
+                                      data-confirm="¿Eliminar definitivamente esta partitura y su PDF? Esta acción no se puede deshacer."
+                                    >
+                                      <input
+                                        type="hidden"
+                                        name="action"
+                                        value="delete"
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="tab"
+                                        value="partituras"
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="score_id"
+                                        value={score.score_id}
+                                      />
+                                      <button
+                                        type="submit"
+                                        class={buttonVariants({
+                                          variant: "destructive",
+                                          size: "sm",
+                                        })}
+                                      >
+                                        Eliminar
+                                      </button>
+                                    </form>
+                                  ) : (
+                                    <form
+                                      method="post"
+                                      data-confirm="¿Archivar esta partitura? Dejará de verse en el catálogo."
+                                    >
+                                      <input
+                                        type="hidden"
+                                        name="action"
+                                        value="archive"
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="tab"
+                                        value="partituras"
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="score_id"
+                                        value={score.score_id}
+                                      />
+                                      <button
+                                        type="submit"
+                                        class={buttonVariants({
+                                          variant: "secondary",
+                                          size: "sm",
+                                        })}
+                                      >
+                                        Archivar
+                                      </button>
+                                    </form>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {activeTab === "colecciones" && (
+              <section class="mt-6 space-y-4">
+                <form
+                  method="post"
+                  class="grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto] sm:items-end"
+                >
+                  <input
+                    type="hidden"
+                    name="action"
+                    value="collection_create"
+                  />
+                  <input type="hidden" name="tab" value="colecciones" />
+                  <div class="space-y-1.5">
+                    <label
+                      for="collection-name"
+                      class="text-sm font-medium"
+                    >
+                      Nueva colección
+                    </label>
+                    <input
+                      id="collection-name"
+                      name="name"
+                      type="text"
+                      required
+                      maxlength="120"
+                      placeholder="Ej. Himnario, Coro Nacional, Coros Unidos"
+                      class={inputClass}
+                    />
+                    <p class="text-xs text-muted-foreground">
+                      El enlace público usará un slug generado automáticamente.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    class={buttonVariants({ size: "sm" })}
+                  >
+                    Crear colección
+                  </button>
+                </form>
+
+                {collectionsLoadError && (
+                  <p
+                    role="alert"
+                    class="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                  >
+                    No se pudieron cargar las colecciones. Verifica que la
+                    migración 0012 esté aplicada en Supabase.
+                  </p>
+                )}
+
+                {collectionViews.length === 0 ? (
+                  <p
+                    class="rounded-2xl border bg-white px-4 py-10 text-center text-sm text-muted-foreground shadow-sm"
+                  >
+                    Todavía no hay colecciones. Crea la primera arriba.
+                  </p>
+                ) : (
+                  collectionViews.map((collection) => (
+                    <article
+                      class="rounded-2xl border bg-white shadow-sm"
+                    >
+                      <div
+                        class="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-end lg:justify-between"
+                      >
+                        <form
+                          method="post"
+                          class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-end"
+                        >
                           <input
-                            form={`update-${score.score_id}`}
-                            name="display_name"
-                            type="text"
-                            required
-                            maxlength="200"
-                            value={score.display_name}
-                            class={inputClass}
-                            aria-label={`Nombre de ${score.display_name}`}
+                            type="hidden"
+                            name="action"
+                            value="collection_rename"
                           />
-                          <p class="mt-1 text-xs text-muted-foreground">
-                            {score.original_filename || "Sin archivo"} ·{" "}
-                            {formatSize(score.size_bytes)}
-                          </p>
-                        </td>
-                        <td class="px-4 py-3">
-                          <select
-                            form={`update-${score.score_id}`}
-                            name="instrument"
-                            class={selectClass}
-                            aria-label={`Instrumento de ${score.display_name}`}
-                          >
-                            <option
-                              value=""
-                              selected={!score.instrument_tag_id}
+                          <input
+                            type="hidden"
+                            name="tab"
+                            value="colecciones"
+                          />
+                          <input
+                            type="hidden"
+                            name="collection_id"
+                            value={collection.id}
+                          />
+                          <div class="flex-1 space-y-1.5">
+                            <label
+                              for={`collection-${collection.id}`}
+                              class="text-sm font-medium"
                             >
-                              Sin asignar
-                            </option>
-                            {instruments.map((instrument) => (
-                              <option
-                                value={instrument.id}
-                                selected={
-                                  instrument.id === score.instrument_tag_id
-                                }
-                              >
-                                {instrument.name}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td class="px-4 py-3">
-                          <div class="flex flex-col gap-1">
-                            <span class="w-fit rounded-full border px-2 py-0.5 text-xs">
-                              {score.score_status === "published"
-                                ? "Publicada"
-                                : "Retirada"}
-                            </span>
-                            {score.deleted_at && (
-                              <span class="w-fit rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs text-destructive">
-                                Archivada
-                              </span>
-                            )}
+                              Nombre
+                            </label>
+                            <input
+                              id={`collection-${collection.id}`}
+                              name="name"
+                              type="text"
+                              required
+                              maxlength="120"
+                              value={collection.name}
+                              class={inputClass}
+                            />
+                            <p class="text-xs text-muted-foreground">
+                              Slug público:{" "}
+                              <code class="break-all">
+                                {collection.slug}
+                              </code>
+                            </p>
                           </div>
-                        </td>
-                        <td class="px-4 py-3 text-xs text-muted-foreground">
-                          <p>{formatDate(score.created_at)}</p>
-                          <p>{score.uploaded_by_name || "—"}</p>
-                        </td>
-                        <td class="px-4 py-3">
-                          <div class="flex flex-wrap items-center gap-2">
-                            <form
-                              id={`update-${score.score_id}`}
-                              method="post"
+                          <button
+                            type="submit"
+                            class={buttonVariants({ size: "sm" })}
+                          >
+                            Renombrar
+                          </button>
+                        </form>
+
+                        <form
+                          method="post"
+                          data-confirm={`¿Eliminar la colección "${collection.name}"? Las partituras no se borran.`}
+                        >
+                          <input
+                            type="hidden"
+                            name="action"
+                            value="collection_delete"
+                          />
+                          <input
+                            type="hidden"
+                            name="tab"
+                            value="colecciones"
+                          />
+                          <input
+                            type="hidden"
+                            name="collection_id"
+                            value={collection.id}
+                          />
+                          <button
+                            type="submit"
+                            class={buttonVariants({
+                              variant: "destructive",
+                              size: "sm",
+                            })}
+                          >
+                            Eliminar colección
+                          </button>
+                        </form>
+                      </div>
+
+                      <details class="p-4">
+                        <summary
+                          class="cursor-pointer text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        >
+                          Partituras asignadas ({collection.scoreIds.size})
+                        </summary>
+                        <form method="post" class="mt-3 space-y-3">
+                          <input
+                            type="hidden"
+                            name="action"
+                            value="collection_scores"
+                          />
+                          <input
+                            type="hidden"
+                            name="tab"
+                            value="colecciones"
+                          />
+                          <input
+                            type="hidden"
+                            name="collection_id"
+                            value={collection.id}
+                          />
+
+                          {scores.length === 0 ? (
+                            <p class="text-sm text-muted-foreground">
+                              No hay partituras registradas para asignar.
+                            </p>
+                          ) : (
+                            <div
+                              class="grid max-h-72 gap-1 overflow-y-auto rounded-xl border p-3 sm:grid-cols-2"
                             >
-                              <input type="hidden" name="action" value="update" />
-                              <input
-                                type="hidden"
-                                name="score_id"
-                                value={score.score_id}
-                              />
-                              <button
-                                type="submit"
-                                class={buttonVariants({ size: "sm" })}
+                              {scores.map((score) => (
+                                <label class="flex items-start gap-2 rounded-md px-1 py-1 text-sm hover:bg-muted/50">
+                                  <input
+                                    type="checkbox"
+                                    name="score_ids"
+                                    value={score.score_id}
+                                    checked={collection.scoreIds.has(
+                                      score.score_id,
+                                    )}
+                                    class="mt-0.5"
+                                  />
+                                  <span>{score.display_name}</span>
+                                </label>
+                              ))}
+                            </div>
+                          )}
+
+                          <button
+                            type="submit"
+                            class={buttonVariants({ size: "sm" })}
+                          >
+                            Guardar selección
+                          </button>
+                        </form>
+                      </details>
+                    </article>
+                  ))
+                )}
+              </section>
+            )}
+
+            {activeTab === "usuarios" && (
+              <section class="mt-6">
+                {usersLoadError ? (
+                  <p
+                    role="alert"
+                    class="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                  >
+                    No se pudo cargar la lista de usuarios.
+                  </p>
+                ) : (
+                  <div
+                    class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                  >
+                    <table class="w-full min-w-[48rem] text-left text-sm">
+                      <thead
+                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                      >
+                        <tr>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Correo
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Nombre
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Rol
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Estado
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Alta
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Acción
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {users.length === 0 ? (
+                          <tr>
+                            <td
+                              colspan="6"
+                              class="px-4 py-10 text-center text-muted-foreground"
+                            >
+                              No hay usuarios registrados.
+                            </td>
+                          </tr>
+                        ) : (
+                          users.map((user) => (
+                            <tr class="border-b last:border-b-0 align-top">
+                              <td class="px-4 py-3 font-medium">
+                                {user.email ?? "—"}
+                              </td>
+                              <td class="px-4 py-3 text-muted-foreground">
+                                {user.display_name ?? "—"}
+                              </td>
+                              <td class="px-4 py-3">
+                                <span
+                                  class="w-fit rounded-full border px-2 py-0.5 text-xs"
+                                >
+                                  {roleLabel(user.role)}
+                                </span>
+                              </td>
+                              <td class="px-4 py-3">
+                                <span
+                                  class:list={[
+                                    "w-fit rounded-full border px-2 py-0.5 text-xs",
+                                    user.status !== "active" &&
+                                      "border-destructive/30 bg-destructive/10 text-destructive",
+                                  ]}
+                                >
+                                  {user.status === "active"
+                                    ? "Activo"
+                                    : "Suspendido"}
+                                </span>
+                              </td>
+                              <td
+                                class="px-4 py-3 text-xs text-muted-foreground"
                               >
-                                Guardar
-                              </button>
-                            </form>
+                                {formatDate(user.created_at)}
+                              </td>
+                              <td class="px-4 py-3">
+                                {user.role === "admin" ||
+                                user.user_id === auth.user?.id ? (
+                                  <span
+                                    class="text-xs text-muted-foreground"
+                                  >
+                                    {user.role === "admin"
+                                      ? "Administrador"
+                                      : "Tu cuenta"}
+                                  </span>
+                                ) : (
+                                  <form
+                                    method="post"
+                                    class="flex items-center gap-2"
+                                  >
+                                    <input
+                                      type="hidden"
+                                      name="action"
+                                      value="role"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="tab"
+                                      value="usuarios"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="user_id"
+                                      value={user.user_id}
+                                    />
+                                    <select
+                                      name="role"
+                                      class={selectClass}
+                                      aria-label={`Rol de ${user.email ?? "usuario"}`}
+                                    >
+                                      <option
+                                        value="viewer"
+                                        selected={user.role === "viewer"}
+                                      >
+                                        Usuario
+                                      </option>
+                                      <option
+                                        value="editor"
+                                        selected={user.role === "editor"}
+                                      >
+                                        Editor
+                                      </option>
+                                    </select>
+                                    <button
+                                      type="submit"
+                                      class={buttonVariants({ size: "sm" })}
+                                    >
+                                      Guardar
+                                    </button>
+                                  </form>
+                                )}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
 
-                            <a
-                              href={`/partitura/${score.score_id}/editar`}
-                              class={buttonVariants({
-                                variant: "outline",
-                                size: "sm",
-                              })}
+            {activeTab === "colaboradores" && (
+              <section class="mt-6">
+                <form
+                  method="post"
+                  class="grid gap-3 rounded-2xl border-2 border-primary/30 bg-white p-5 shadow-md sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                >
+                  <input
+                    type="hidden"
+                    name="action"
+                    value="collaborator_create"
+                  />
+                  <input type="hidden" name="tab" value="colaboradores" />
+                  <div class="space-y-1.5">
+                    <label
+                      for="collaborator-name"
+                      class="text-sm font-medium"
+                    >
+                      Nombre
+                    </label>
+                    <input
+                      id="collaborator-name"
+                      name="name"
+                      type="text"
+                      required
+                      maxlength="120"
+                      class={inputClass}
+                    />
+                  </div>
+                  <div class="space-y-1.5">
+                    <label
+                      for="collaborator-church"
+                      class="text-sm font-medium"
+                    >
+                      Iglesia
+                    </label>
+                    <input
+                      id="collaborator-church"
+                      name="church"
+                      type="text"
+                      required
+                      maxlength="160"
+                      class={inputClass}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    class={buttonVariants({ size: "sm" })}
+                  >
+                    Agregar
+                  </button>
+                </form>
+
+                {collaboratorsLoadError ? (
+                  <p
+                    role="alert"
+                    class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                  >
+                    No se pudo cargar la lista de colaboradores.
+                  </p>
+                ) : (
+                  <div
+                    class="mt-4 overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                  >
+                    <table class="w-full min-w-[36rem] text-left text-sm">
+                      <thead
+                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                      >
+                        <tr>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Nombre
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Iglesia
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Alta
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Acción
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {collaborators.length === 0 ? (
+                          <tr>
+                            <td
+                              colspan="4"
+                              class="px-4 py-10 text-center text-muted-foreground"
                             >
-                              PDF / Editar
-                            </a>
+                              No hay colaboradores registrados.
+                            </td>
+                          </tr>
+                        ) : (
+                          collaborators.map((collaborator) => (
+                            <tr class="border-b last:border-b-0 align-top">
+                              <td class="px-4 py-3 font-medium">
+                                {collaborator.name}
+                              </td>
+                              <td class="px-4 py-3 text-muted-foreground">
+                                {collaborator.church}
+                              </td>
+                              <td
+                                class="px-4 py-3 text-xs text-muted-foreground"
+                              >
+                                {formatDate(collaborator.created_at)}
+                              </td>
+                              <td class="px-4 py-3">
+                                <form
+                                  method="post"
+                                  data-confirm="¿Eliminar este colaborador?"
+                                >
+                                  <input
+                                    type="hidden"
+                                    name="action"
+                                    value="collaborator_delete"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="tab"
+                                    value="colaboradores"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="collaborator_id"
+                                    value={collaborator.id}
+                                  />
+                                  <button
+                                    type="submit"
+                                    class={buttonVariants({
+                                      variant: "destructive",
+                                      size: "sm",
+                                    })}
+                                  >
+                                    Eliminar
+                                  </button>
+                                </form>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
 
-                            {score.deleted_at ? (
+            {activeTab === "instrumentos" && (
+              <section class="mt-6 space-y-4">
+                <form
+                  method="post"
+                  class="grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto] sm:items-end"
+                >
+                  <input
+                    type="hidden"
+                    name="action"
+                    value="instrument_create"
+                  />
+                  <input type="hidden" name="tab" value="instrumentos" />
+                  <div class="space-y-1.5">
+                    <label for="instrument-name" class="text-sm font-medium">
+                      Nuevo instrumento
+                    </label>
+                    <input
+                      id="instrument-name"
+                      name="name"
+                      type="text"
+                      required
+                      maxlength="80"
+                      placeholder="Ej. Arpa, Clarinete, Tuba"
+                      class={inputClass}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    class={buttonVariants({ size: "sm" })}
+                  >
+                    Agregar instrumento
+                  </button>
+                </form>
+
+                <div
+                  class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                >
+                  <table class="w-full min-w-[32rem] text-left text-sm">
+                    <thead
+                      class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                    >
+                      <tr>
+                        <th scope="col" class="px-4 py-3 font-semibold">
+                          Instrumento
+                        </th>
+                        <th scope="col" class="px-4 py-3 font-semibold">
+                          Acción
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {instruments.length === 0 ? (
+                        <tr>
+                          <td
+                            colspan="2"
+                            class="px-4 py-10 text-center text-muted-foreground"
+                          >
+                            No hay instrumentos configurados.
+                          </td>
+                        </tr>
+                      ) : (
+                        instruments.map((instrument) => (
+                          <tr class="border-b last:border-b-0">
+                            <td class="px-4 py-3 font-medium">
+                              {instrument.name}
+                            </td>
+                            <td class="px-4 py-3">
                               <form
                                 method="post"
-                                data-confirm="¿Eliminar definitivamente esta partitura y su PDF? Esta acción no se puede deshacer."
+                                data-confirm={`¿Eliminar el instrumento "${instrument.name}"? Se quitará de las partituras que lo usen.`}
                               >
                                 <input
                                   type="hidden"
                                   name="action"
-                                  value="delete"
+                                  value="instrument_delete"
                                 />
                                 <input
                                   type="hidden"
-                                  name="score_id"
-                                  value={score.score_id}
+                                  name="tab"
+                                  value="instrumentos"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="instrument_id"
+                                  value={instrument.id}
                                 />
                                 <button
                                   type="submit"
@@ -615,381 +1744,97 @@ const selectClass =
                                   Eliminar
                                 </button>
                               </form>
-                            ) : (
-                              <form
-                                method="post"
-                                data-confirm="¿Archivar esta partitura? Dejará de verse en el catálogo."
-                              >
-                                <input
-                                  type="hidden"
-                                  name="action"
-                                  value="archive"
-                                />
-                                <input
-                                  type="hidden"
-                                  name="score_id"
-                                  value={score.score_id}
-                                />
-                                <button
-                                  type="submit"
-                                  class={buttonVariants({
-                                    variant: "secondary",
-                                    size: "sm",
-                                  })}
-                                >
-                                  Archivar
-                                </button>
-                              </form>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
 
-          <section class="mt-10">
-            <div class="flex flex-col gap-1">
-              <h2 class="text-xl font-semibold tracking-tight">
-                Usuarios y roles
-              </h2>
-              <p class="text-sm text-muted-foreground">
-                Cambia entre usuario (solo lectura) y editor (puede subir y
-                editar PDFs). Cada cambio queda registrado en la trazabilidad.
-              </p>
-            </div>
-
-            {usersLoadError ? (
-              <p
-                role="alert"
-                class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-              >
-                No se pudo cargar la lista de usuarios.
-              </p>
-            ) : (
-              <div class="mt-4 overflow-x-auto rounded-2xl border bg-card shadow-sm">
-                <table class="w-full min-w-[48rem] text-left text-sm">
-                  <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th scope="col" class="px-4 py-3 font-semibold">Correo</th>
-                      <th scope="col" class="px-4 py-3 font-semibold">Nombre</th>
-                      <th scope="col" class="px-4 py-3 font-semibold">Rol</th>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Estado
-                      </th>
-                      <th scope="col" class="px-4 py-3 font-semibold">Alta</th>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Acción
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {users.length === 0 ? (
-                      <tr>
-                        <td
-                          colspan="6"
-                          class="px-4 py-10 text-center text-muted-foreground"
-                        >
-                          No hay usuarios registrados.
-                        </td>
-                      </tr>
-                    ) : (
-                      users.map((user) => (
-                        <tr class="border-b last:border-b-0 align-top">
-                          <td class="px-4 py-3 font-medium">
-                            {user.email ?? "—"}
-                          </td>
-                          <td class="px-4 py-3 text-muted-foreground">
-                            {user.display_name ?? "—"}
-                          </td>
-                          <td class="px-4 py-3">
-                            <span class="w-fit rounded-full border px-2 py-0.5 text-xs">
-                              {roleLabel(user.role)}
-                            </span>
-                          </td>
-                          <td class="px-4 py-3">
-                            <span
-                              class:list={[
-                                "w-fit rounded-full border px-2 py-0.5 text-xs",
-                                user.status !== "active" &&
-                                  "border-destructive/30 bg-destructive/10 text-destructive",
-                              ]}
+            {activeTab === "trazabilidad" && (
+              <section class="mt-6">
+                {auditLoadError ? (
+                  <p
+                    role="alert"
+                    class="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                  >
+                    No se pudo cargar la trazabilidad.
+                  </p>
+                ) : (
+                  <div
+                    class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                  >
+                    <table class="w-full min-w-[52rem] text-left text-sm">
+                      <thead
+                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                      >
+                        <tr>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Fecha
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Usuario
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Acción
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
+                            Detalle
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {auditLogs.length === 0 ? (
+                          <tr>
+                            <td
+                              colspan="4"
+                              class="px-4 py-10 text-center text-muted-foreground"
                             >
-                              {user.status === "active"
-                                ? "Activo"
-                                : "Suspendido"}
-                            </span>
-                          </td>
-                          <td class="px-4 py-3 text-xs text-muted-foreground">
-                            {formatDate(user.created_at)}
-                          </td>
-                          <td class="px-4 py-3">
-                            {user.role === "admin" ||
-                            user.user_id === auth.user?.id ? (
-                              <span class="text-xs text-muted-foreground">
-                                {user.role === "admin"
-                                  ? "Administrador"
-                                  : "Tu cuenta"}
-                              </span>
-                            ) : (
-                              <form method="post" class="flex items-center gap-2">
-                                <input
-                                  type="hidden"
-                                  name="action"
-                                  value="role"
-                                />
-                                <input
-                                  type="hidden"
-                                  name="user_id"
-                                  value={user.user_id}
-                                />
-                                <select
-                                  name="role"
-                                  class={selectClass}
-                                  aria-label={`Rol de ${user.email ?? "usuario"}`}
-                                >
-                                  <option
-                                    value="viewer"
-                                    selected={user.role === "viewer"}
-                                  >
-                                    Usuario
-                                  </option>
-                                  <option
-                                    value="editor"
-                                    selected={user.role === "editor"}
-                                  >
-                                    Editor
-                                  </option>
-                                </select>
-                                <button
-                                  type="submit"
-                                  class={buttonVariants({ size: "sm" })}
-                                >
-                                  Guardar
-                                </button>
-                              </form>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <section class="mt-10">
-            <div class="flex flex-col gap-1">
-              <h2 class="text-xl font-semibold tracking-tight">
-                Colaboradores
-              </h2>
-              <p class="text-sm text-muted-foreground">
-                Iglesias y congregaciones que aparecen en la página pública de
-                colaboradores. Solo se muestran nombre e iglesia.
-              </p>
-            </div>
-
-            <form
-              method="post"
-              class="mt-4 grid gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-            >
-              <input
-                type="hidden"
-                name="action"
-                value="collaborator_create"
-              />
-              <div class="space-y-1.5">
-                <label for="collaborator-name" class="text-sm font-medium">
-                  Nombre
-                </label>
-                <input
-                  id="collaborator-name"
-                  name="name"
-                  type="text"
-                  required
-                  maxlength="120"
-                  class={inputClass}
-                />
-              </div>
-              <div class="space-y-1.5">
-                <label for="collaborator-church" class="text-sm font-medium">
-                  Iglesia
-                </label>
-                <input
-                  id="collaborator-church"
-                  name="church"
-                  type="text"
-                  required
-                  maxlength="160"
-                  class={inputClass}
-                />
-              </div>
-              <button type="submit" class={buttonVariants({ size: "sm" })}>
-                Agregar
-              </button>
-            </form>
-
-            {collaboratorsLoadError ? (
-              <p
-                role="alert"
-                class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-              >
-                No se pudo cargar la lista de colaboradores.
-              </p>
-            ) : (
-              <div class="mt-4 overflow-x-auto rounded-2xl border bg-card shadow-sm">
-                <table class="w-full min-w-[36rem] text-left text-sm">
-                  <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Nombre
-                      </th>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Iglesia
-                      </th>
-                      <th scope="col" class="px-4 py-3 font-semibold">Alta</th>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Acción
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {collaborators.length === 0 ? (
-                      <tr>
-                        <td
-                          colspan="4"
-                          class="px-4 py-10 text-center text-muted-foreground"
-                        >
-                          No hay colaboradores registrados.
-                        </td>
-                      </tr>
-                    ) : (
-                      collaborators.map((collaborator) => (
-                        <tr class="border-b last:border-b-0 align-top">
-                          <td class="px-4 py-3 font-medium">
-                            {collaborator.name}
-                          </td>
-                          <td class="px-4 py-3 text-muted-foreground">
-                            {collaborator.church}
-                          </td>
-                          <td class="px-4 py-3 text-xs text-muted-foreground">
-                            {formatDate(collaborator.created_at)}
-                          </td>
-                          <td class="px-4 py-3">
-                            <form
-                              method="post"
-                              data-confirm="¿Eliminar este colaborador?"
-                            >
-                              <input
-                                type="hidden"
-                                name="action"
-                                value="collaborator_delete"
-                              />
-                              <input
-                                type="hidden"
-                                name="collaborator_id"
-                                value={collaborator.id}
-                              />
-                              <button
-                                type="submit"
-                                class={buttonVariants({
-                                  variant: "destructive",
-                                  size: "sm",
-                                })}
+                              Todavía no hay movimientos registrados.
+                            </td>
+                          </tr>
+                        ) : (
+                          auditLogs.map((log) => (
+                            <tr class="border-b last:border-b-0 align-top">
+                              <td
+                                class="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground"
                               >
-                                Eliminar
-                              </button>
-                            </form>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                                {formatDateTime(log.created_at)}
+                              </td>
+                              <td class="px-4 py-3 text-xs">
+                                {log.actor_email ?? "—"}
+                              </td>
+                              <td class="px-4 py-3">
+                                <span
+                                  class="w-fit rounded-full border px-2 py-0.5 text-xs"
+                                >
+                                  {log.action}
+                                </span>
+                              </td>
+                              <td
+                                class="px-4 py-3 text-xs text-muted-foreground"
+                              >
+                                <code class="break-all">
+                                  {formatDetails(log.details)}
+                                </code>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
             )}
-          </section>
-
-          <section class="mt-10">
-            <div class="flex flex-col gap-1">
-              <h2 class="text-xl font-semibold tracking-tight">
-                Trazabilidad (Auditoría)
-              </h2>
-              <p class="text-sm text-muted-foreground">
-                Últimos movimientos del sistema, del más reciente al más
-                antiguo. Solo los administradores pueden ver esta sección.
-              </p>
-            </div>
-
-            {auditLoadError ? (
-              <p
-                role="alert"
-                class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-              >
-                No se pudo cargar la trazabilidad.
-              </p>
-            ) : (
-              <div class="mt-4 overflow-x-auto rounded-2xl border bg-card shadow-sm">
-                <table class="w-full min-w-[52rem] text-left text-sm">
-                  <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th scope="col" class="px-4 py-3 font-semibold">Fecha</th>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Usuario
-                      </th>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Acción
-                      </th>
-                      <th scope="col" class="px-4 py-3 font-semibold">
-                        Detalle
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {auditLogs.length === 0 ? (
-                      <tr>
-                        <td
-                          colspan="4"
-                          class="px-4 py-10 text-center text-muted-foreground"
-                        >
-                          Todavía no hay movimientos registrados.
-                        </td>
-                      </tr>
-                    ) : (
-                      auditLogs.map((log) => (
-                        <tr class="border-b last:border-b-0 align-top">
-                          <td class="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
-                            {formatDateTime(log.created_at)}
-                          </td>
-                          <td class="px-4 py-3 text-xs">
-                            {log.actor_email ?? "—"}
-                          </td>
-                          <td class="px-4 py-3">
-                            <span class="w-fit rounded-full border px-2 py-0.5 text-xs">
-                              {log.action}
-                            </span>
-                          </td>
-                          <td class="px-4 py-3 text-xs text-muted-foreground">
-                            <code class="break-all">
-                              {formatDetails(log.details)}
-                            </code>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </>
-      )
-    }
-  </main>
+          </>
+        )}
+      </main>
+    </div>
+  </div>
 </BaseLayout>
 
 <script>

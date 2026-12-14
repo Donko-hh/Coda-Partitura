@@ -3,10 +3,10 @@ import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
-import { getInstrumentTags } from "@/lib/catalog";
+import { getCollections, getInstrumentTags } from "@/lib/catalog";
 import { isUuid } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
-import type { Tag } from "@/lib/types";
+import type { Collection, Tag } from "@/lib/types";
 import {
   readPdfFile,
   removePdfFromStorage,
@@ -159,6 +159,14 @@ if (authorized && editScore && Astro.request.method === "POST") {
         .filter(isUuid),
     ),
   ];
+  const collectionIds = [
+    ...new Set(
+      form
+        .getAll("collections")
+        .map((value) => String(value ?? "").trim())
+        .filter(isUuid),
+    ),
+  ];
 
   if (!displayName) {
     return backWithError("El nombre de la partitura es obligatorio.");
@@ -188,6 +196,69 @@ if (authorized && editScore && Astro.request.method === "POST") {
     }
 
     return backWithError("No se pudo guardar la partitura.");
+  }
+
+  const shouldSyncCollections =
+    form.get("collections_present") === "1" || collectionIds.length > 0;
+
+  if (shouldSyncCollections) {
+    const { data: existingRows, error: existingError } = await auth.supabase
+      .from("collection_scores")
+      .select("collection_id")
+      .eq("score_id", id);
+
+    if (existingError) {
+      logSupabaseError(
+        "No se pudieron leer las colecciones actuales",
+        existingError,
+      );
+      return backWithError("No se pudieron guardar las colecciones.");
+    }
+
+    const existingIds = new Set(
+      (existingRows ?? []).map(
+        (row: { collection_id: string }) => row.collection_id,
+      ),
+    );
+    const desiredIds = new Set(collectionIds);
+    const toRemove = [...existingIds].filter(
+      (collectionId) => !desiredIds.has(collectionId),
+    );
+    const toAdd = collectionIds.filter(
+      (collectionId) => !existingIds.has(collectionId),
+    );
+
+    if (toRemove.length > 0) {
+      const { error: removeError } = await auth.supabase
+        .from("collection_scores")
+        .delete()
+        .eq("score_id", id)
+        .in("collection_id", toRemove);
+
+      if (removeError) {
+        logSupabaseError(
+          "No se pudieron quitar colecciones",
+          removeError,
+        );
+        return backWithError("No se pudieron guardar las colecciones.");
+      }
+    }
+
+    if (toAdd.length > 0) {
+      const { error: addError } = await auth.supabase
+        .from("collection_scores")
+        .insert(
+          toAdd.map((collectionId) => ({
+            collection_id: collectionId,
+            score_id: id,
+          })),
+        );
+
+      if (addError) {
+        logSupabaseError("No se pudieron asignar colecciones", addError);
+        return backWithError("No se pudieron guardar las colecciones.");
+      }
+    }
   }
 
   const fileEntry = form.get("file");
@@ -249,11 +320,37 @@ if (authorized && editScore && Astro.request.method === "POST") {
 }
 
 let instruments: Tag[] = [];
+let collections: Collection[] = [];
+let selectedCollectionIds = new Set<string>();
 if (authorized && editScore) {
   try {
-    instruments = await getInstrumentTags();
+    [instruments, collections] = await Promise.all([
+      getInstrumentTags(),
+      getCollections(auth.supabase),
+    ]);
   } catch (error) {
-    logSupabaseError("No se pudieron cargar los instrumentos", error);
+    logSupabaseError(
+      "No se pudieron cargar los instrumentos o colecciones",
+      error,
+    );
+  }
+
+  const { data: collectionRows, error: collectionError } = await auth.supabase
+    .from("collection_scores")
+    .select("collection_id")
+    .eq("score_id", id);
+
+  if (collectionError) {
+    logSupabaseError(
+      "No se pudieron cargar las colecciones de la partitura",
+      collectionError,
+    );
+  } else {
+    selectedCollectionIds = new Set(
+      (collectionRows ?? []).map(
+        (row: { collection_id: string }) => row.collection_id,
+      ),
+    );
   }
 }
 
@@ -347,6 +444,9 @@ const inputClass =
               enctype="multipart/form-data"
               class="mt-6 space-y-5"
             >
+              {collections.length > 0 && (
+                <input type="hidden" name="collections_present" value="1" />
+              )}
               <div class="grid gap-4 sm:grid-cols-2">
                 <div class="space-y-1.5">
                   <label for="display_name" class="text-sm font-medium">
@@ -387,6 +487,38 @@ const inputClass =
                   </p>
                 </fieldset>
               </div>
+
+              <fieldset class="space-y-1.5">
+                <legend class="text-sm font-medium">
+                  Colecciones / Repertorios
+                </legend>
+                {collections.length === 0 ? (
+                  <p class="text-xs text-muted-foreground">
+                    Todavía no hay colecciones creadas. Un administrador puede
+                    crearlas desde el panel.
+                  </p>
+                ) : (
+                  <div class="flex flex-wrap gap-2">
+                    {collections.map((collection) => (
+                      <label class="cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="collections"
+                          value={collection.id}
+                          checked={selectedCollectionIds.has(collection.id)}
+                          class="peer sr-only"
+                        />
+                        <span class="inline-flex items-center rounded-full border border-input bg-transparent px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+                          {collection.name}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <p class="text-xs text-muted-foreground">
+                  Marca uno o varios coros o himnarios para esta partitura.
+                </p>
+              </fieldset>
 
               <div class="rounded-lg border bg-muted/30 px-3 py-3 text-sm">
                 <p class="font-medium">Archivo actual</p>

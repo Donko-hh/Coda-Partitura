@@ -78,6 +78,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     ),
   ];
 
+  const collectionIds = [
+    ...new Set(
+      form
+        .getAll("collections")
+        .map((value) => String(value ?? "").trim())
+        .filter(isUuid),
+    ),
+  ];
+
   const files = [...form.getAll("files"), ...form.getAll("file")].filter(
     (entry): entry is File => entry instanceof File && entry.size > 0,
   );
@@ -156,6 +165,24 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         reason: "error al guardar en la base de datos",
       });
       continue;
+    }
+
+    if (collectionIds.length > 0) {
+      const { error: collectionError } = await supabase
+        .from("collection_scores")
+        .insert(
+          collectionIds.map((collectionId) => ({
+            collection_id: collectionId,
+            score_id: data,
+          })),
+        );
+
+      if (collectionError) {
+        logSupabaseError(
+          "No se pudieron asignar las colecciones a la partitura",
+          collectionError,
+        );
+      }
     }
 
     results.push({ ok: true, name: pdf.originalFilename, scoreId: data });

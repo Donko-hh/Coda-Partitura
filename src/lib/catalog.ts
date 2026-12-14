@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getSupabase, logSupabaseError } from "@/lib/supabase";
 import type {
+  Collection,
   ScoreDetail,
   ScoreSearchRow,
   Tag,
@@ -15,18 +16,38 @@ export async function searchScores(input: {
   query: string;
   tagIds: string[];
   page: number;
+  collection?: string | null;
   client?: SupabaseClient;
 }): Promise<ScoreSearchRow[]> {
   const query = input.query.trim();
+  const collection = input.collection?.trim() ?? "";
   const client = input.client ?? getSupabase();
   const { data, error } = await client.rpc("search_scores", {
     p_query: query || null,
     p_tag_ids: input.tagIds.length > 0 ? input.tagIds : null,
     p_page: input.page,
+    p_collection: collection || null,
   });
 
   if (error) throw error;
   return (data ?? []) as ScoreSearchRow[];
+}
+
+export async function getCollections(
+  client?: SupabaseClient,
+): Promise<Collection[]> {
+  const supabase = client ?? getSupabase();
+  const { data, error } = await supabase
+    .from("collections")
+    .select("id,name,slug")
+    .order("name", { ascending: true });
+
+  if (error) {
+    logSupabaseError("No se pudieron cargar las colecciones", error);
+    return [];
+  }
+
+  return (data ?? []) as Collection[];
 }
 
 export async function getTagCategories(): Promise<TagCategory[]> {

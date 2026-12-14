@@ -4,10 +4,15 @@ import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile } from "@/lib/auth";
-import { getInstrumentTags, PAGE_SIZE, searchScores } from "@/lib/catalog";
+import {
+  getCollections,
+  getInstrumentTags,
+  PAGE_SIZE,
+  searchScores,
+} from "@/lib/catalog";
 import { isUuid, parsePage } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
-import type { ScoreSearchRow, Tag } from "@/lib/types";
+import type { Collection, ScoreSearchRow, Tag } from "@/lib/types";
 
 export const prerender = false;
 
@@ -19,9 +24,13 @@ const rawInstrument =
   "";
 const selectedInstrumentId = isUuid(rawInstrument) ? rawInstrument : "";
 const tagIds = selectedInstrumentId ? [selectedInstrumentId] : [];
+const selectedCollection = (
+  Astro.url.searchParams.get("collection") ?? ""
+).trim();
 
 let scores: ScoreSearchRow[] = [];
 let instruments: Tag[] = [];
+let collections: Collection[] = [];
 let loadError = false;
 
 let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
@@ -53,14 +62,16 @@ if (currentUser && auth && canUseFolders) {
 }
 
 try {
-  [scores, instruments] = await Promise.all([
+  [scores, instruments, collections] = await Promise.all([
     searchScores({
       query: q,
       tagIds,
       page,
+      collection: selectedCollection,
       client: auth?.supabase,
     }),
     getInstrumentTags(),
+    getCollections(),
   ]);
 } catch (error) {
   logSupabaseError("No se pudo cargar el catálogo", error);
@@ -78,6 +89,23 @@ const pageHref = (targetPage: number) => {
   return query ? `/?${query}` : "/";
 };
 
+const collectionHref = (slug: string | null) => {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (selectedInstrumentId) params.set("instrument", selectedInstrumentId);
+  if (slug) params.set("collection", slug);
+
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
+};
+
+const pillClass =
+  "inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-sm font-medium transition-colors";
+const activePillClass =
+  "border-primary bg-primary text-primary-foreground shadow-sm";
+const inactivePillClass =
+  "border-input bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground";
+
 const inputClass =
   "h-10 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 ---
@@ -92,8 +120,11 @@ const inputClass =
       method="get"
       action="/"
       role="search"
-      class="mb-4 flex flex-col gap-2 sm:flex-row"
+      class="mb-3 flex flex-col gap-2 sm:flex-row"
     >
+      {selectedCollection && (
+        <input type="hidden" name="collection" value={selectedCollection} />
+      )}
       <div class="relative min-w-0 flex-1">
         <svg
           aria-hidden="true"
@@ -144,6 +175,45 @@ const inputClass =
       </noscript>
     </form>
 
+    <nav
+      aria-label="Filtrar por colección o repertorio"
+      class="mb-4 flex items-center gap-2 overflow-x-auto pb-1"
+    >
+      <span class="shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        Repertorio
+      </span>
+      <a
+        href={collectionHref(null)}
+        aria-current={!selectedCollection ? "page" : undefined}
+        class:list={[
+          pillClass,
+          !selectedCollection ? activePillClass : inactivePillClass,
+        ]}
+      >
+        Todas
+      </a>
+      {collections.map((collection) => (
+        <a
+          href={collectionHref(collection.slug)}
+          aria-current={
+            selectedCollection === collection.slug ||
+            selectedCollection === collection.id
+              ? "page"
+              : undefined
+          }
+          class:list={[
+            pillClass,
+            selectedCollection === collection.slug ||
+            selectedCollection === collection.id
+              ? activePillClass
+              : inactivePillClass,
+          ]}
+        >
+          {collection.name}
+        </a>
+      ))}
+    </nav>
+
     {loadError && (
       <div
         role="alert"
@@ -170,8 +240,8 @@ const inputClass =
                   colspan="3"
                   class="px-4 py-10 text-center text-muted-foreground"
                 >
-                  {q || selectedInstrumentId
-                    ? "No hay coincidencias. Prueba con otra búsqueda o cambia el instrumento."
+                  {q || selectedInstrumentId || selectedCollection
+                    ? "No hay coincidencias. Prueba con otra búsqueda, instrumento o repertorio."
                     : "Todavía no hay partituras publicadas en el catálogo."}
                 </td>
               </tr>

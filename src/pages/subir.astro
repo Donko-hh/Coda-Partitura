@@ -3,9 +3,9 @@ import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile } from "@/lib/auth";
-import { getInstrumentTags } from "@/lib/catalog";
+import { getCollections, getInstrumentTags } from "@/lib/catalog";
 import { logSupabaseError } from "@/lib/supabase";
-import type { Tag } from "@/lib/types";
+import type { Collection, Tag } from "@/lib/types";
 
 export const prerender = false;
 
@@ -32,11 +32,18 @@ if (!authorized) {
 }
 
 let instruments: Tag[] = [];
+let collections: Collection[] = [];
 if (authorized) {
   try {
-    instruments = await getInstrumentTags();
-  } catch (instrumentError) {
-    logSupabaseError("No se pudieron cargar los instrumentos", instrumentError);
+    [instruments, collections] = await Promise.all([
+      getInstrumentTags(),
+      getCollections(),
+    ]);
+  } catch (loadError) {
+    logSupabaseError(
+      "No se pudieron cargar los instrumentos o colecciones",
+      loadError,
+    );
   }
 }
 
@@ -117,6 +124,37 @@ if (authorized) {
                 </p>
               </fieldset>
 
+              <fieldset>
+                <legend class="text-sm font-medium">
+                  Colecciones / Repertorios (opcional)
+                </legend>
+                {collections.length === 0 ? (
+                  <p class="mt-2 text-xs text-muted-foreground">
+                    Todavía no hay colecciones creadas. Un administrador puede
+                    crearlas desde el panel.
+                  </p>
+                ) : (
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    {collections.map((collection) => (
+                      <label class="cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="collections"
+                          value={collection.id}
+                          class="peer sr-only"
+                        />
+                        <span class="inline-flex items-center rounded-full border border-input bg-transparent px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+                          {collection.name}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <p class="mt-2 text-xs text-muted-foreground">
+                  Asigna todo el lote a uno o varios coros o himnarios.
+                </p>
+              </fieldset>
+
               <div class="space-y-1.5">
                 <label for="files" class="text-sm font-medium">
                   Archivos PDF
@@ -174,6 +212,9 @@ if (authorized) {
   const dropzone = document.getElementById("dropzone");
   const instrumentInputs = Array.from(
     document.querySelectorAll<HTMLInputElement>('input[name="instruments"]'),
+  );
+  const collectionInputs = Array.from(
+    document.querySelectorAll<HTMLInputElement>('input[name="collections"]'),
   );
   const submitButton = document.getElementById("upload-submit");
   const summary = document.getElementById("upload-summary");
@@ -233,6 +274,9 @@ if (authorized) {
       const instruments = instrumentInputs
         .filter((input) => input.checked)
         .map((input) => input.value);
+      const collections = collectionInputs
+        .filter((input) => input.checked)
+        .map((input) => input.value);
 
       const results: UploadResult[] = [];
 
@@ -241,6 +285,9 @@ if (authorized) {
         data.append("files", file);
         for (const instrument of instruments) {
           data.append("instruments", instrument);
+        }
+        for (const collection of collections) {
+          data.append("collections", collection);
         }
 
         try {
