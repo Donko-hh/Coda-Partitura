@@ -9,8 +9,9 @@
     "preview": "astro preview",
     "check": "astro check",
     "predeploy": "node scripts/validate-secrets.mjs",
-    "deploy": "cf deploy --secrets-file .secrets",
-    "deploy:dry": "cf deploy --dry-run"
+    "deploy": "cf deploy --secrets-file .secrets.deploy.json",
+    "predeploy:dry": "node scripts/validate-secrets.mjs",
+    "deploy:dry": "cf deploy --dry-run --secrets-file .secrets.deploy.json"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",

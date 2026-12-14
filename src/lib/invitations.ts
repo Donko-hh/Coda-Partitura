@@ -1,10 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { env as workerEnv } from "cloudflare:workers";
 
-type RuntimeEnv = {
-  SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
-};
+import { readSupabaseSecretKey, readSupabaseUrl } from "@/lib/supabase";
 
 export type AuthLinkType = "invite" | "recovery";
 
@@ -25,14 +21,17 @@ export function createServiceRoleClient(): SupabaseClient {
     );
   }
 
-  const runtimeEnv = (workerEnv ?? {}) as unknown as RuntimeEnv;
-  const url = runtimeEnv.SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const serviceKey = runtimeEnv.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const url = readSupabaseUrl();
+  const serviceKey = readSupabaseSecretKey();
 
   if (!url || !serviceKey) {
     throw new Error(
-      "Falta configurar SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY.",
+      "Falta configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (o SUPABASE_SECRET_KEY).",
     );
+  }
+
+  if (!url.startsWith("https://")) {
+    throw new Error("SUPABASE_URL no es una URL válida de Supabase.");
   }
 
   return createClient(url, serviceKey, {

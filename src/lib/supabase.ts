@@ -5,10 +5,60 @@ import type { AstroCookies } from "astro";
 
 type RuntimeEnv = {
   SUPABASE_URL?: string;
+  PUBLIC_SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  PUBLIC_SUPABASE_ANON_KEY?: string;
+  PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
 };
 
 let client: SupabaseClient | undefined;
+
+function readEnv(): RuntimeEnv {
+  return (workerEnv ?? {}) as unknown as RuntimeEnv;
+}
+
+function firstValue(names: (keyof RuntimeEnv)[]): string | undefined {
+  const env = readEnv();
+
+  for (const name of names) {
+    const value = env[name]?.trim();
+    if (value) return value;
+  }
+
+  return undefined;
+}
+
+export function normalizeSupabaseUrl(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+
+  const start = trimmed.indexOf("https://");
+  const normalized = start > 0 ? trimmed.slice(start) : trimmed;
+
+  return normalized.replace(/\/+$/, "");
+}
+
+export function readSupabaseUrl(): string | undefined {
+  return normalizeSupabaseUrl(
+    firstValue(["SUPABASE_URL", "PUBLIC_SUPABASE_URL"]),
+  );
+}
+
+export function readSupabasePublishableKey(): string | undefined {
+  return firstValue([
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "PUBLIC_SUPABASE_ANON_KEY",
+    "PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  ]);
+}
+
+export function readSupabaseSecretKey(): string | undefined {
+  return firstValue(["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY"]);
+}
 
 export function logSupabaseError(context: string, error: unknown): void {
   const details = error as {
@@ -27,16 +77,21 @@ export function logSupabaseError(context: string, error: unknown): void {
 }
 
 function readSupabaseConfig(): { url: string; anonKey: string } {
-  const runtimeEnv = (workerEnv ?? {}) as unknown as RuntimeEnv;
-  const url = runtimeEnv.SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const anonKey = runtimeEnv.SUPABASE_ANON_KEY?.trim();
+  const url = readSupabaseUrl();
+  const anonKey = readSupabasePublishableKey();
 
   if (!url || !anonKey) {
     console.error("Configuración de Supabase incompleta en el Worker", {
       hasUrl: Boolean(url),
       hasAnonKey: Boolean(anonKey),
     });
-    throw new Error("Falta configurar SUPABASE_URL o SUPABASE_ANON_KEY.");
+    throw new Error(
+      "Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY (o SUPABASE_PUBLISHABLE_KEY).",
+    );
+  }
+
+  if (!url.startsWith("https://")) {
+    throw new Error("SUPABASE_URL no es una URL válida de Supabase.");
   }
 
   return { url, anonKey };
