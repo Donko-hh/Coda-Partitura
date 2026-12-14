@@ -16,7 +16,13 @@ export type AuthContext = {
   profile: AuthProfile | null;
 };
 
-export async function getAuth(
+export type AuthLocals = {
+  authContext?: Promise<AuthContext>;
+};
+
+const requestAuthCache = new WeakMap<Request, Promise<AuthContext>>();
+
+async function loadAuth(
   cookies: AstroCookies,
   request?: Request,
 ): Promise<AuthContext> {
@@ -45,6 +51,35 @@ export async function getAuth(
     user,
     profile: (data as unknown as AuthProfile | null) ?? null,
   };
+}
+
+/**
+ * Reutiliza la autenticación y el perfil dentro de la misma petición HTTP.
+ * Si se entrega `locals`, la promesa se guarda ahí; además se usa una caché
+ * por `Request` para que Header/layout y página compartan el resultado aunque
+ * algún llamador no pase `locals`.
+ */
+export function getAuth(
+  cookies: AstroCookies,
+  request?: Request,
+  locals?: AuthLocals,
+): Promise<AuthContext> {
+  if (locals?.authContext) return locals.authContext;
+
+  if (request) {
+    const cached = requestAuthCache.get(request);
+    if (cached) {
+      if (locals) locals.authContext = cached;
+      return cached;
+    }
+  }
+
+  const pending = loadAuth(cookies, request);
+
+  if (locals) locals.authContext = pending;
+  if (request) requestAuthCache.set(request, pending);
+
+  return pending;
 }
 
 export function isActiveProfile(profile: AuthProfile | null): boolean {

@@ -13,7 +13,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const form = await request.formData();
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const next = safeNext(String(form.get("next") ?? ""));
+  const next = safeNext(String(form.get("next") ?? ""), "/catalogo");
 
   const failure = (message: string) =>
     redirect(

@@ -56,27 +56,24 @@ if (authorized) {
   <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
-      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-        Catálogo
-      </p>
+    <div class="rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8">
 
       {
         !authorized ? (
           <>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-semibold tracking-tight">
               Acceso denegado
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
               Solo editores y administradores activos pueden subir partituras.
             </p>
-            <a href="/" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
+            <a href="/catalogo" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
               Volver al catálogo
             </a>
           </>
         ) : (
           <>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-semibold tracking-tight">
               Subir partituras
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -247,17 +244,24 @@ if (authorized) {
         .toLowerCase()
         .trim();
 
-    const chartInstrumentNames = ["piano", "teclado", "bajo", "guitarra"];
+    const isChartInstrument = (value: string) => {
+      const name = normalizeInstrumentName(value);
+      return (
+        name.includes("piano") ||
+        name.includes("teclado") ||
+        name.includes("bajo") ||
+        name.includes("guitarra")
+      );
+    };
 
     document
       .querySelectorAll<HTMLButtonElement>("[data-chart-toggle]")
       .forEach((button) => {
         button.addEventListener("click", () => {
           for (const instrumentInput of instrumentInputs) {
-            const name = normalizeInstrumentName(
-              instrumentInput.dataset.instrumentName ?? "",
-            );
-            if (chartInstrumentNames.includes(name)) {
+            if (
+              isChartInstrument(instrumentInput.dataset.instrumentName ?? "")
+            ) {
               instrumentInput.checked = true;
             }
           }

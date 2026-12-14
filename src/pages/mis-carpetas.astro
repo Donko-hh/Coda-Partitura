@@ -274,28 +274,27 @@ const inputClass =
   <main id="contenido" class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-          Biblioteca personal
-        </p>
-        <h1 class="mt-1 text-3xl font-semibold tracking-tight">Mis carpetas</h1>
+        <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+          Mis carpetas
+        </h1>
         <p class="mt-2 text-sm text-muted-foreground">
           Guarda y organiza partituras del catálogo. Solo tú puedes ver y
           gestionar estas carpetas.
         </p>
       </div>
-      <a href="/" class={buttonVariants({ variant: "outline" })}>
+      <a href="/catalogo" class={`${buttonVariants({ variant: "outline" })} bg-card`}>
         Ver catálogo
       </a>
     </div>
 
     {
       !authorized ? (
-        <div class="mt-8 rounded-2xl border bg-card p-8 text-center shadow-sm">
-          <h2 class="text-2xl font-semibold tracking-tight">Acceso denegado</h2>
+        <div class="mt-8 rounded-xl border border-border bg-card p-8 text-center">
+          <h2 class="font-display text-2xl font-semibold tracking-tight">Acceso denegado</h2>
           <p class="mt-2 text-sm text-muted-foreground">
             Tu cuenta no está activa. Contacta al administrador.
           </p>
-          <a href="/" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
+          <a href="/catalogo" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
             Volver al catálogo
           </a>
         </div>
@@ -319,7 +318,7 @@ const inputClass =
             </p>
           )}
 
-          <form method="post" class="mt-6 flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-end">
+          <form method="post" class="mt-6 flex flex-col gap-2 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-end">
             <input type="hidden" name="action" value="create" />
             <div class="flex-1 space-y-1.5">
               <label for="new-folder" class="text-sm font-medium">
@@ -348,8 +347,8 @@ const inputClass =
               No se pudieron cargar tus carpetas. Inténtalo de nuevo.
             </p>
           ) : folders.length === 0 ? (
-            <div class="mt-6 rounded-2xl border bg-card p-8 text-center shadow-sm">
-              <h2 class="text-lg font-semibold tracking-tight">
+            <div class="mt-6 rounded-xl border border-border bg-card p-8 text-center">
+              <h2 class="font-display text-xl font-semibold tracking-tight">
                 Todavía no tienes carpetas
               </h2>
               <p class="mt-2 text-sm text-muted-foreground">
@@ -362,9 +361,9 @@ const inputClass =
               {folders.map((folder) => {
                 const folderScores = linksByFolder.get(folder.id) ?? [];
                 return (
-                  <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                  <section class="rounded-xl border border-border bg-card p-4 sm:p-5">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <h2 class="text-lg font-semibold tracking-tight">
+                      <h2 class="font-display text-2xl font-semibold tracking-tight">
                         {folder.name}
                       </h2>
                       <div class="flex flex-wrap items-center gap-2">
@@ -420,7 +419,7 @@ const inputClass =
                                 href={`/api/partitura/${link.score_id}/pdf`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class={buttonVariants({ size: "sm" })}
+                                class={`${buttonVariants({ size: "default" })} min-h-10 px-4`}
                               >
                                 Ver PDF
                               </a>

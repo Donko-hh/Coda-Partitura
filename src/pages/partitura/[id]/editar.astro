@@ -597,7 +597,15 @@ const inputClass =
       .toLowerCase()
       .trim();
 
-  const chartInstrumentNames = ["piano", "teclado", "bajo", "guitarra"];
+  const isChartInstrument = (value: string) => {
+    const name = normalizeInstrumentName(value);
+    return (
+      name.includes("piano") ||
+      name.includes("teclado") ||
+      name.includes("bajo") ||
+      name.includes("guitarra")
+    );
+  };
 
   document
     .querySelectorAll<HTMLButtonElement>("[data-chart-toggle]")
@@ -609,10 +617,7 @@ const inputClass =
         form
           .querySelectorAll<HTMLInputElement>('input[name="instruments"]')
           .forEach((input) => {
-            const name = normalizeInstrumentName(
-              input.dataset.instrumentName ?? "",
-            );
-            if (chartInstrumentNames.includes(name)) {
+            if (isChartInstrument(input.dataset.instrumentName ?? "")) {
               input.checked = true;
             }
           });

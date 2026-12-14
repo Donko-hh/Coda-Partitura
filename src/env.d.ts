@@ -1,5 +1,11 @@
 /// <reference types="astro/client" />
 
+declare namespace App {
+  interface Locals {
+    authContext?: Promise<import("./lib/auth").AuthContext>;
+  }
+}
+
 declare module "cloudflare:workers" {
   export const env: {
     SUPABASE_URL?: string;

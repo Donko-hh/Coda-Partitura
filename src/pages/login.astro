@@ -9,7 +9,7 @@ export const prerender = false;
 
 Astro.response.headers.set("Cache-Control", "no-store");
 
-const next = safeNext(Astro.url.searchParams.get("next"));
+const next = safeNext(Astro.url.searchParams.get("next"), "/catalogo");
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 200 ? rawError : null;
 const registered = Astro.url.searchParams.get("registered") === "1";
@@ -36,15 +36,12 @@ const inputClass =
   <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-md px-4 py-12 sm:px-6">
-    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
-      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-        Cuenta
-      </p>
+    <div class="rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8">
 
       {
         active ? (
           <>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-semibold tracking-tight">
               Sesión iniciada
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -63,7 +60,7 @@ const inputClass =
           </>
         ) : user ? (
           <>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-semibold tracking-tight">
               Cuenta no activa
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -78,7 +75,7 @@ const inputClass =
           </>
         ) : (
           <>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-semibold tracking-tight">
               Iniciar sesión
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">

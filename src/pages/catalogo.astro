@@ -1,0 +1,356 @@
+---
+import Pagination from "@/components/Pagination.astro";
+import SiteHeader from "@/components/SiteHeader.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile } from "@/lib/auth";
+import {
+  getCollections,
+  getInstrumentTags,
+  PAGE_SIZE,
+  searchScores,
+} from "@/lib/catalog";
+import { isUuid, parsePage } from "@/lib/params";
+import { logSupabaseError } from "@/lib/supabase";
+import type { Collection, ScoreSearchRow, Tag } from "@/lib/types";
+
+export const prerender = false;
+
+const q = (Astro.url.searchParams.get("q") ?? "").trim();
+const page = parsePage(Astro.url.searchParams.get("page"));
+const rawInstrument =
+  Astro.url.searchParams.get("instrument") ??
+  Astro.url.searchParams.get("tag") ??
+  "";
+const selectedInstrumentId = isUuid(rawInstrument) ? rawInstrument : "";
+const tagIds = selectedInstrumentId ? [selectedInstrumentId] : [];
+const selectedCollection = (
+  Astro.url.searchParams.get("collection") ?? ""
+).trim();
+
+let scores: ScoreSearchRow[] = [];
+let instruments: Tag[] = [];
+let collections: Collection[] = [];
+let loadError = false;
+
+const authPromise = getAuth(Astro.cookies, Astro.request, Astro.locals).catch(
+  (error) => {
+    logSupabaseError("No se pudo comprobar la sesión", error);
+    return null;
+  },
+);
+
+const instrumentsPromise = getInstrumentTags();
+const collectionsPromise = getCollections();
+
+const auth = await authPromise;
+const currentUser = auth?.user ?? null;
+const canUseFolders = Boolean(
+  currentUser && isActiveProfile(auth?.profile ?? null),
+);
+
+const foldersPromise = (async () => {
+  if (!currentUser || !auth || !canUseFolders) return [];
+
+  const { data, error } = await auth.supabase
+    .from("folders")
+    .select("id,name")
+    .eq("type", "personal")
+    .eq("owner_id", currentUser.id)
+    .order("name", { ascending: true });
+
+  if (error) {
+    logSupabaseError("No se pudieron cargar las carpetas", error);
+    return [];
+  }
+
+  return (data ?? []) as { id: string; name: string }[];
+})();
+
+let myFolders: { id: string; name: string }[] = [];
+
+try {
+  [scores, instruments, collections, myFolders] = await Promise.all([
+    searchScores({
+      query: q,
+      tagIds,
+      page,
+      collection: selectedCollection,
+      client: auth?.supabase,
+    }),
+    instrumentsPromise,
+    collectionsPromise,
+    foldersPromise,
+  ]);
+} catch (error) {
+  logSupabaseError("No se pudo cargar el catálogo", error);
+  loadError = true;
+}
+
+const hasNextPage = scores.length === PAGE_SIZE;
+
+const pageHref = (targetPage: number) => {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  if (targetPage <= 1) params.delete("page");
+  else params.set("page", String(targetPage));
+
+  const query = params.toString();
+  return query ? `/catalogo?${query}` : "/catalogo";
+};
+
+const collectionHref = (slug: string | null) => {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (selectedInstrumentId) params.set("instrument", selectedInstrumentId);
+  if (slug) params.set("collection", slug);
+
+  const query = params.toString();
+  return query ? `/catalogo?${query}` : "/catalogo";
+};
+
+const pillClass =
+  "inline-flex shrink-0 items-center rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors";
+const activePillClass =
+  "border-primary bg-primary text-primary-foreground";
+const inactivePillClass =
+  "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground";
+
+const inputClass =
+  "h-11 w-full rounded-md border border-input bg-card px-3.5 text-sm outline-none transition-[color,border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+---
+
+<BaseLayout
+  title="Catálogo · Coda"
+  description="Busca y filtra partituras por repertorio e instrumento en el catálogo de Coda."
+>
+  <SiteHeader auth={auth} widthClass="max-w-6xl" sticky />
+
+  <main id="contenido" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+    <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+      Catálogo de partituras
+    </h1>
+
+    <form
+      method="get"
+      action="/catalogo"
+      role="search"
+      class="mt-6 mb-4 flex flex-col gap-2.5 sm:flex-row"
+    >
+      {selectedCollection && (
+        <input type="hidden" name="collection" value={selectedCollection} />
+      )}
+      <div class="relative min-w-0 flex-1">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        >
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <label for="catalog-search" class="sr-only">Buscar partituras</label>
+        <input
+          id="catalog-search"
+          name="q"
+          type="search"
+          value={q}
+          placeholder="Buscar por nombre..."
+          autocomplete="off"
+          enterkeyhint="search"
+          class={`${inputClass} pl-10`}
+        />
+      </div>
+
+      <label for="instrument-filter" class="sr-only">Instrumento</label>
+      <select
+        id="instrument-filter"
+        name="instrument"
+        onchange="this.form.submit()"
+        class={`${inputClass} sm:w-56`}
+      >
+        <option value="">Todos los instrumentos</option>
+        {instruments.map((instrument) => (
+          <option
+            value={instrument.id}
+            selected={instrument.id === selectedInstrumentId}
+          >
+            {instrument.name}
+          </option>
+        ))}
+      </select>
+
+      <noscript>
+        <button type="submit" class={buttonVariants({ variant: "outline" })}>
+          Buscar
+        </button>
+      </noscript>
+    </form>
+
+    <nav
+      aria-label="Filtrar por colección o repertorio"
+      class="mb-6 flex items-center gap-2 overflow-x-auto pb-1"
+    >
+      <span class="shrink-0 text-sm font-medium text-muted-foreground">
+        Repertorio
+      </span>
+      <a
+        href={collectionHref(null)}
+        aria-current={!selectedCollection ? "page" : undefined}
+        class:list={[
+          pillClass,
+          !selectedCollection ? activePillClass : inactivePillClass,
+        ]}
+      >
+        Todas
+      </a>
+      {collections.map((collection) => (
+        <a
+          href={collectionHref(collection.slug)}
+          aria-current={
+            selectedCollection === collection.slug ||
+            selectedCollection === collection.id
+              ? "page"
+              : undefined
+          }
+          class:list={[
+            pillClass,
+            selectedCollection === collection.slug ||
+            selectedCollection === collection.id
+              ? activePillClass
+              : inactivePillClass,
+          ]}
+        >
+          {collection.name}
+        </a>
+      ))}
+    </nav>
+
+    {loadError && (
+      <div
+        role="alert"
+        class="rounded-xl border border-destructive/30 bg-destructive/5 px-5 py-4 text-sm text-destructive"
+      >
+        No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.
+      </div>
+    )}
+
+    {!loadError && (
+      <div class="overflow-x-auto rounded-xl border border-border bg-card">
+        <table class="w-full min-w-[36rem] text-left text-sm tabular-nums">
+          <thead class="border-b border-border bg-muted/40 text-sm text-muted-foreground">
+            <tr>
+              <th scope="col" class="px-4 py-3 font-medium">Nombre</th>
+              <th scope="col" class="px-4 py-3 font-medium">Instrumentos</th>
+              <th scope="col" class="px-4 py-3"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {scores.length === 0 ? (
+              <tr>
+                <td
+                  colspan="3"
+                  class="px-4 py-10 text-center text-muted-foreground"
+                >
+                  {q || selectedInstrumentId || selectedCollection
+                    ? "No hay coincidencias. Prueba con otra búsqueda, instrumento o repertorio."
+                    : "Todavía no hay partituras publicadas en el catálogo."}
+                </td>
+              </tr>
+            ) : (
+              scores.map((score) => (
+                <tr class="border-b border-border last:border-b-0">
+                  <td class="px-4 py-3.5 font-medium text-foreground">
+                    {score.display_name}
+                  </td>
+                  <td class="px-4 py-3.5 text-muted-foreground">
+                    {(score.instrument ?? "").trim() || "—"}
+                  </td>
+                  <td class="px-4 py-3.5">
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                      <a
+                        href={`/api/partitura/${score.score_id}/pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class={`${buttonVariants({ size: "default" })} min-h-10 px-4`}
+                      >
+                        Ver PDF
+                      </a>
+                      {score.can_edit && (
+                        <a
+                          href={`/partitura/${score.score_id}/editar`}
+                          class="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                        >
+                          Editar
+                        </a>
+                      )}
+                      {canUseFolders &&
+                        (myFolders.length > 0 ? (
+                          <details class="text-left">
+                            <summary class="cursor-pointer list-none text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">
+                              + Carpeta
+                            </summary>
+                            <form
+                              action="/mis-carpetas"
+                              method="post"
+                              class="mt-2 flex items-center gap-1.5"
+                            >
+                              <input type="hidden" name="action" value="add" />
+                              <input
+                                type="hidden"
+                                name="score_id"
+                                value={score.score_id}
+                              />
+                              <input
+                                type="hidden"
+                                name="next"
+                                value="/catalogo"
+                              />
+                              <select
+                                name="folder_id"
+                                required
+                                aria-label="Elegir carpeta"
+                                class="h-9 max-w-44 rounded-md border border-input bg-background px-2.5 text-sm"
+                              >
+                                <option value="">Elige...</option>
+                                {myFolders.map((folder) => (
+                                  <option value={folder.id}>{folder.name}</option>
+                                ))}
+                              </select>
+                              <button
+                                type="submit"
+                                class="h-9 rounded-md border border-border px-3 text-sm font-medium transition-colors hover:bg-muted"
+                              >
+                                Guardar
+                              </button>
+                            </form>
+                          </details>
+                        ) : (
+                          <a
+                            href="/mis-carpetas"
+                            class="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                          >
+                            + Carpeta
+                          </a>
+                        ))}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    )}
+
+    {!loadError && scores.length > 0 && (page > 1 || hasNextPage) && (
+      <Pagination
+        page={page}
+        prevHref={page > 1 ? pageHref(page - 1) : null}
+        nextHref={hasNextPage ? pageHref(page + 1) : null}
+      />
+    )}
+  </main>
+</BaseLayout>

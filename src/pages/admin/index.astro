@@ -41,7 +41,7 @@ const activeTab: AdminTab = isAdminTab(requestedTab)
 
 let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
 try {
-  auth = await getAuth(Astro.cookies, Astro.request);
+  auth = await getAuth(Astro.cookies, Astro.request, Astro.locals);
 } catch (error) {
   logSupabaseError("No se pudo comprobar la sesión", error);
 }
@@ -763,107 +763,199 @@ let auditLoadError = false;
 let collaboratorsLoadError = false;
 let collectionsLoadError = false;
 
+const sidebarCounts: Record<AdminTab, number | null> = {
+  partituras: null,
+  colecciones: null,
+  usuarios: null,
+  colaboradores: null,
+  instrumentos: null,
+  trazabilidad: null,
+};
+
 if (authorized) {
-  const [
-    scoresResult,
-    instrumentResult,
-    usersResult,
-    auditResult,
-    collaboratorsResult,
-    collectionsResult,
-    membershipResult,
-  ] = await Promise.all([
-    auth.supabase.rpc("admin_list_scores", { p_limit: 300, p_offset: 0 }),
-    getInstrumentTags(),
-    auth.supabase.rpc("admin_list_users"),
-    auth.supabase.rpc("admin_list_audit_logs", { p_limit: 100 }),
-    auth.supabase
-      .from("collaborators")
-      .select("id,name,church,comment,created_at")
-      .order("created_at", { ascending: false }),
+  const wantsScores =
+    activeTab === "partituras" ||
+    activeTab === "colecciones" ||
+    activeTab === "trazabilidad";
+  const wantsInstruments =
+    activeTab === "partituras" ||
+    activeTab === "colecciones" ||
+    activeTab === "instrumentos";
+  const wantsScoreTags = activeTab === "partituras";
+  const wantsUsers = activeTab === "usuarios";
+  const wantsAudit = activeTab === "trazabilidad";
+  const wantsCollaborators = activeTab === "colaboradores";
+  const wantsCollections = activeTab === "colecciones";
+  const wantsMemberships = activeTab === "colecciones";
+
+  const countsPromise = Promise.all([
+    auth.supabase.from("scores").select("id", { count: "exact", head: true }),
     auth.supabase
       .from("collections")
-      .select("id,name,slug")
-      .order("name", { ascending: true }),
+      .select("id", { count: "exact", head: true }),
+    auth.supabase.from("profiles").select("id", { count: "exact", head: true }),
     auth.supabase
-      .from("collection_scores")
-      .select("collection_id,score_id"),
+      .from("collaborators")
+      .select("id", { count: "exact", head: true }),
+    auth.supabase
+      .from("tags")
+      .select("id, tag_categories!inner(slug)", {
+        count: "exact",
+        head: true,
+      })
+      .eq("tag_categories.slug", INSTRUMENT_CATEGORY_SLUG),
   ]);
 
-  if (scoresResult.error) {
-    logSupabaseError(
-      "No se pudo cargar el panel de partituras",
-      scoresResult.error,
-    );
-    loadError = true;
-  } else {
-    scores = (scoresResult.data ?? []) as AdminScoreRow[];
-  }
+  const activePromise = Promise.all([
+    wantsScores
+      ? auth.supabase.rpc("admin_list_scores", { p_limit: 300, p_offset: 0 })
+      : Promise.resolve({ data: null, error: null }),
+    wantsInstruments ? getInstrumentTags() : Promise.resolve([] as Tag[]),
+    wantsScoreTags
+      ? auth.supabase.from("score_tags").select("score_id,tag_id")
+      : Promise.resolve({ data: null, error: null }),
+    wantsUsers
+      ? auth.supabase.rpc("admin_list_users")
+      : Promise.resolve({ data: null, error: null }),
+    wantsAudit
+      ? auth.supabase.rpc("admin_list_audit_logs", { p_limit: 100 })
+      : Promise.resolve({ data: null, error: null }),
+    wantsCollaborators
+      ? auth.supabase
+          .from("collaborators")
+          .select("id,name,church,comment,created_at")
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: null, error: null }),
+    wantsCollections
+      ? auth.supabase
+          .from("collections")
+          .select("id,name,slug")
+          .order("name", { ascending: true })
+      : Promise.resolve({ data: null, error: null }),
+    wantsMemberships
+      ? auth.supabase.from("collection_scores").select("collection_id,score_id")
+      : Promise.resolve({ data: null, error: null }),
+  ]);
 
-  instruments = instrumentResult;
+  const [
+    [
+      scoresCountResult,
+      collectionsCountResult,
+      usersCountResult,
+      collaboratorsCountResult,
+      instrumentsCountResult,
+    ],
+    [
+      scoresResult,
+      instrumentResult,
+      scoreTagResult,
+      usersResult,
+      auditResult,
+      collaboratorsResult,
+      collectionsResult,
+      membershipResult,
+    ],
+  ] = await Promise.all([countsPromise, activePromise]);
 
-  if (instruments.length > 0) {
-    const { data: scoreTagData, error: scoreTagError } = await auth.supabase
-      .from("score_tags")
-      .select("score_id,tag_id")
-      .in(
-        "tag_id",
-        instruments.map((instrument) => instrument.id),
-      );
+  const countValue = (result: {
+    count: number | null;
+    error: unknown;
+  }): number | null => (result.error ? null : (result.count ?? 0));
 
-    if (scoreTagError) {
+  sidebarCounts.partituras = countValue(scoresCountResult);
+  sidebarCounts.colecciones = countValue(collectionsCountResult);
+  sidebarCounts.usuarios = countValue(usersCountResult);
+  sidebarCounts.colaboradores = countValue(collaboratorsCountResult);
+  sidebarCounts.instrumentos = countValue(instrumentsCountResult);
+
+  if (wantsScores) {
+    if (scoresResult.error) {
       logSupabaseError(
-        "No se pudieron cargar los instrumentos asignados",
-        scoreTagError,
+        "No se pudo cargar el panel de partituras",
+        scoresResult.error,
       );
+      loadError = true;
     } else {
-      scoreInstrumentRows = (scoreTagData ?? []) as ScoreInstrumentRow[];
+      scores = (scoresResult.data ?? []) as AdminScoreRow[];
     }
   }
 
-  if (usersResult.error) {
-    logSupabaseError("No se pudo cargar la lista de usuarios", usersResult.error);
-    usersLoadError = true;
-  } else {
-    users = (usersResult.data ?? []) as AdminUserRow[];
+  if (wantsInstruments) {
+    instruments = instrumentResult;
   }
 
-  if (auditResult.error) {
-    logSupabaseError("No se pudo cargar la trazabilidad", auditResult.error);
-    auditLoadError = true;
-  } else {
-    auditLogs = (auditResult.data ?? []) as AuditLogRow[];
+  if (wantsScoreTags) {
+    if (scoreTagResult.error) {
+      logSupabaseError(
+        "No se pudieron cargar los instrumentos asignados",
+        scoreTagResult.error,
+      );
+    } else {
+      const allowedTagIds = new Set(
+        instruments.map((instrument) => instrument.id),
+      );
+      scoreInstrumentRows = (
+        (scoreTagResult.data ?? []) as ScoreInstrumentRow[]
+      ).filter((row) => allowedTagIds.has(row.tag_id));
+    }
   }
 
-  if (collaboratorsResult.error) {
-    logSupabaseError(
-      "No se pudo cargar la lista de colaboradores",
-      collaboratorsResult.error,
-    );
-    collaboratorsLoadError = true;
-  } else {
-    collaborators = (collaboratorsResult.data ??
-      []) as AdminCollaboratorRow[];
+  if (wantsUsers) {
+    if (usersResult.error) {
+      logSupabaseError(
+        "No se pudo cargar la lista de usuarios",
+        usersResult.error,
+      );
+      usersLoadError = true;
+    } else {
+      users = (usersResult.data ?? []) as AdminUserRow[];
+    }
   }
 
-  if (collectionsResult.error) {
-    logSupabaseError(
-      "No se pudieron cargar las colecciones",
-      collectionsResult.error,
-    );
-    collectionsLoadError = true;
-  } else {
-    collections = (collectionsResult.data ?? []) as Collection[];
+  if (wantsAudit) {
+    if (auditResult.error) {
+      logSupabaseError("No se pudo cargar la trazabilidad", auditResult.error);
+      auditLoadError = true;
+    } else {
+      auditLogs = (auditResult.data ?? []) as AuditLogRow[];
+    }
   }
 
-  if (membershipResult.error) {
-    logSupabaseError(
-      "No se pudieron cargar las asignaciones de colecciones",
-      membershipResult.error,
-    );
-  } else {
-    memberships = (membershipResult.data ??
-      []) as CollectionMembershipRow[];
+  if (wantsCollaborators) {
+    if (collaboratorsResult.error) {
+      logSupabaseError(
+        "No se pudo cargar la lista de colaboradores",
+        collaboratorsResult.error,
+      );
+      collaboratorsLoadError = true;
+    } else {
+      collaborators = (collaboratorsResult.data ??
+        []) as AdminCollaboratorRow[];
+    }
+  }
+
+  if (wantsCollections) {
+    if (collectionsResult.error) {
+      logSupabaseError(
+        "No se pudieron cargar las colecciones",
+        collectionsResult.error,
+      );
+      collectionsLoadError = true;
+    } else {
+      collections = (collectionsResult.data ?? []) as Collection[];
+    }
+  }
+
+  if (wantsMemberships) {
+    if (membershipResult.error) {
+      logSupabaseError(
+        "No se pudieron cargar las asignaciones de colecciones",
+        membershipResult.error,
+      );
+    } else {
+      memberships = (membershipResult.data ??
+        []) as CollectionMembershipRow[];
+    }
   }
 }
 
@@ -913,6 +1005,7 @@ const failedParam = Astro.url.searchParams.get("fallidos");
 
 const okMessages: Record<string, string> = {
   actualizada: "Partitura actualizada.",
+  lote_actualizado: "Cambios guardados en lote.",
   archivada: "Partitura archivada.",
   eliminada: "Partitura eliminada definitivamente.",
   rol: "Rol actualizado.",
@@ -1015,6 +1108,7 @@ const actionLabels: Record<string, string> = {
   "score.archived": "Partitura archivada",
   "score.restored": "Partitura restaurada",
   "score.deleted": "Partitura eliminada",
+  "scores.batch_updated": "Edición masiva de partituras",
   "collection.created": "Colección creada",
   "collection.updated": "Colección renombrada",
   "collection.renamed": "Colección renombrada",
@@ -1168,15 +1262,6 @@ const roleLabel = (role: string) => {
   if (role === "admin") return "Administrador";
   if (role === "editor") return "Editor";
   return "Usuario";
-};
-
-const sidebarCounts: Record<AdminTab, number | null> = {
-  partituras: scores.length,
-  colecciones: collections.length,
-  usuarios: users.length,
-  colaboradores: collaborators.length,
-  instrumentos: instruments.length,
-  trazabilidad: null,
 };
 
 const tabMeta: Record<AdminTab, { title: string; description: string }> = {
@@ -1403,6 +1488,31 @@ const tabLinkBase =
 
             {activeTab === "partituras" && (
               <section class="mt-6">
+                <div
+                  class="mb-3 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <p class="text-xs text-muted-foreground">
+                    Los cambios pendientes se resaltan. Puedes guardarlos todos
+                    a la vez.
+                  </p>
+                  <button
+                    type="button"
+                    data-batch-save
+                    class={`hidden ${buttonVariants({ size: "sm" })}`}
+                  >
+                    Guardar todos los cambios (<span data-batch-count>0</span>)
+                  </button>
+                </div>
+
+                <form
+                  id="batch-save-form"
+                  method="post"
+                  action="/api/admin/scores/batch"
+                  class="hidden"
+                >
+                  <input id="batch-save-payload" type="hidden" name="payload" />
+                </form>
+
                 {loadError ? (
                   <p
                     role="alert"
@@ -1448,11 +1558,16 @@ const tabLinkBase =
                           </tr>
                         ) : (
                           scores.map((score) => (
-                            <tr class="border-b last:border-b-0 align-top">
+                            <tr
+                              data-score-row
+                              data-score-id={score.score_id}
+                              class="border-b last:border-b-0 align-top"
+                            >
                               <td class="px-4 py-3">
                                 <input
                                   form={`update-${score.score_id}`}
                                   name="display_name"
+                                  data-score-name
                                   type="text"
                                   required
                                   maxlength="200"
@@ -1466,12 +1581,15 @@ const tabLinkBase =
                                 </p>
                               </td>
                               <td class="px-4 py-3">
-                                <details class="relative">
+                                <details
+                                  class="relative"
+                                  data-instrument-details
+                                >
                                   <summary
                                     class="flex h-9 w-full min-w-[11rem] cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
                                     aria-label={`Instrumentos de ${score.display_name}`}
                                   >
-                                    <span class="truncate">
+                                    <span class="truncate" data-instrument-summary>
                                       {assignedInstrumentNames(
                                         score.score_id,
                                       ).join(", ") || "Sin asignar"}
@@ -1662,6 +1780,26 @@ const tabLinkBase =
                     </table>
                   </div>
                 )}
+
+                <div
+                  data-batch-bar
+                  class="fixed inset-x-0 bottom-0 z-40 hidden border-t bg-white/95 px-4 py-3 shadow-2xl backdrop-blur supports-[backdrop-filter]:bg-white/80"
+                >
+                  <div
+                    class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"
+                  >
+                    <p class="text-sm font-medium">
+                      <span data-batch-count>0</span> fila(s) modificada(s)
+                    </p>
+                    <button
+                      type="button"
+                      data-batch-save
+                      class={buttonVariants({ size: "sm" })}
+                    >
+                      Guardar todos los cambios (<span data-batch-count>0</span>)
+                    </button>
+                  </div>
+                </div>
               </section>
             )}
 
@@ -2587,10 +2725,74 @@ const tabLinkBase =
       .toLowerCase()
       .trim();
 
-  const isChartInstrument = (name: string) =>
-    ["piano", "teclado", "bajo", "guitarra"].includes(
-      normalizeInstrumentName(name),
+  const isChartInstrument = (name: string) => {
+    const normalized = normalizeInstrumentName(name);
+    return (
+      normalized.includes("piano") ||
+      normalized.includes("teclado") ||
+      normalized.includes("bajo") ||
+      normalized.includes("guitarra")
     );
+  };
+
+  const instrumentDropdowns = Array.from(
+    document.querySelectorAll<HTMLDetailsElement>("[data-instrument-details]"),
+  );
+
+  const updateInstrumentSummary = (details: HTMLDetailsElement) => {
+    const summary = details.querySelector<HTMLElement>(
+      "[data-instrument-summary]",
+    );
+    if (!summary) return;
+
+    const names = Array.from(
+      details.querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"][name="instruments"]',
+      ),
+    )
+      .filter((input) => input.checked)
+      .map((input) => (input.dataset.instrumentName ?? "").trim())
+      .filter(Boolean);
+
+    summary.textContent =
+      names.length > 0 ? [...new Set(names)].join(", ") : "Sin asignar";
+  };
+
+  const closeInstrumentDropdowns = (except?: HTMLDetailsElement | null) => {
+    for (const details of instrumentDropdowns) {
+      if (details !== except && details.open) details.open = false;
+    }
+  };
+
+  instrumentDropdowns.forEach((details) => {
+    details.addEventListener("toggle", () => {
+      if (details.open) closeInstrumentDropdowns(details);
+      updateInstrumentSummary(details);
+    });
+
+    details
+      .querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"][name="instruments"]',
+      )
+      .forEach((input) => {
+        input.addEventListener("change", () =>
+          updateInstrumentSummary(details),
+        );
+      });
+  });
+
+  document.addEventListener("click", (event) => {
+    const target = event.target as Node | null;
+    if (!target) return;
+
+    for (const details of instrumentDropdowns) {
+      if (details.open && !details.contains(target)) details.open = false;
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeInstrumentDropdowns(null);
+  });
 
   document
     .querySelectorAll<HTMLButtonElement>("[data-chart-toggle]")
@@ -2604,8 +2806,118 @@ const tabLinkBase =
           .forEach((input) => {
             if (isChartInstrument(input.dataset.instrumentName ?? "")) {
               input.checked = true;
+              input.dispatchEvent(new Event("change", { bubbles: true }));
             }
           });
+      });
+    });
+
+  type RowState = { name: string; tagIds: Set<string> };
+
+  const scoreRows = Array.from(
+    document.querySelectorAll<HTMLTableRowElement>("[data-score-row]"),
+  );
+  const initialRowStates = new Map<HTMLTableRowElement, RowState>();
+
+  const readRowState = (row: HTMLTableRowElement): RowState => {
+    const nameInput = row.querySelector<HTMLInputElement>("[data-score-name]");
+    const tagIds = new Set(
+      Array.from(
+        row.querySelectorAll<HTMLInputElement>(
+          'input[type="checkbox"][name="instruments"]',
+        ),
+      )
+        .filter((input) => input.checked)
+        .map((input) => input.value),
+    );
+
+    return { name: nameInput?.value ?? "", tagIds };
+  };
+
+  const sameRowState = (a: RowState, b: RowState) => {
+    if (a.name !== b.name) return false;
+    if (a.tagIds.size !== b.tagIds.size) return false;
+    return [...a.tagIds].every((id) => b.tagIds.has(id));
+  };
+
+  const modifiedRows = () =>
+    scoreRows.filter((row) => {
+      const initial = initialRowStates.get(row);
+      return initial ? !sameRowState(initial, readRowState(row)) : false;
+    });
+
+  const updateBatchUi = () => {
+    const modified = modifiedRows();
+    const modifiedSet = new Set(modified);
+
+    for (const row of scoreRows) {
+      row.dataset.dirty = modifiedSet.has(row) ? "true" : "false";
+    }
+
+    document
+      .querySelectorAll<HTMLElement>("[data-batch-count]")
+      .forEach((element) => {
+        element.textContent = String(modified.length);
+      });
+
+    document
+      .querySelectorAll<HTMLElement>("[data-batch-save]")
+      .forEach((button) => {
+        button.classList.toggle("hidden", modified.length === 0);
+      });
+
+    const bar = document.querySelector<HTMLElement>("[data-batch-bar]");
+    bar?.classList.toggle("hidden", modified.length === 0);
+  };
+
+  scoreRows.forEach((row) => {
+    initialRowStates.set(row, readRowState(row));
+    row.addEventListener("input", updateBatchUi);
+    row.addEventListener("change", updateBatchUi);
+  });
+
+  updateBatchUi();
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-batch-save]")
+    .forEach((button) => {
+      button.addEventListener("click", () => {
+        const modified = modifiedRows();
+        if (modified.length === 0) return;
+
+        const invalidRow = modified.find(
+          (row) => !readRowState(row).name.trim(),
+        );
+        if (invalidRow) {
+          invalidRow
+            .querySelector<HTMLInputElement>("[data-score-name]")
+            ?.focus();
+          window.alert("El nombre de la partitura no puede estar vacío.");
+          return;
+        }
+
+        const payload = {
+          scores: modified.map((row) => {
+            const state = readRowState(row);
+            return {
+              score_id: row.dataset.scoreId ?? "",
+              display_name: state.name.trim(),
+              tag_ids: [...state.tagIds],
+            };
+          }),
+        };
+
+        const form = document.getElementById(
+          "batch-save-form",
+        ) as HTMLFormElement | null;
+        const input = document.getElementById(
+          "batch-save-payload",
+        ) as HTMLInputElement | null;
+
+        if (!form || !input) return;
+
+        input.value = JSON.stringify(payload);
+        form.submit();
       });
     });
 
@@ -2630,3 +2942,10 @@ const tabLinkBase =
       });
     });
 </script>
+
+<style>
+  tr[data-dirty="true"] {
+    background-color: rgb(255 251 235 / 0.85);
+    box-shadow: inset 3px 0 0 #f59e0b;
+  }
+</style>

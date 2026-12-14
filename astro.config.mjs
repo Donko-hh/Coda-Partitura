@@ -6,6 +6,7 @@ import { defineConfig } from "astro/config";
 export default defineConfig({
   output: "server",
   session: false,
+  prefetch: true,
   adapter: cloudflare({ imageService: "passthrough" }),
   integrations: [react()],
   vite: {
