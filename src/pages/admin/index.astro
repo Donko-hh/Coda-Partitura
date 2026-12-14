@@ -97,6 +97,7 @@ type AdminCollaboratorRow = {
   id: string;
   name: string;
   church: string;
+  comment: string | null;
   created_at: string;
 };
 
@@ -168,18 +169,20 @@ if (authorized && Astro.request.method === "POST") {
   if (action === "collaborator_create") {
     const name = String(form.get("name") ?? "").trim();
     const church = String(form.get("church") ?? "").trim();
+    const comment = String(form.get("comment") ?? "").trim();
 
     if (!name || !church) {
       return fail("Nombre e iglesia son obligatorios.");
     }
 
-    if (name.length > 120 || church.length > 160) {
-      return fail("Nombre o iglesia demasiado largos.");
+    if (name.length > 120 || church.length > 160 || comment.length > 240) {
+      return fail("Nombre, iglesia o comentario demasiado largos.");
     }
 
     const { error } = await auth.supabase.from("collaborators").insert({
       name,
       church,
+      comment: comment || null,
     });
 
     if (error) {
@@ -188,6 +191,37 @@ if (authorized && Astro.request.method === "POST") {
     }
 
     return succeed("colaborador");
+  }
+
+  if (action === "collaborator_update") {
+    const collaboratorId = String(form.get("collaborator_id") ?? "");
+    const name = String(form.get("name") ?? "").trim();
+    const church = String(form.get("church") ?? "").trim();
+    const comment = String(form.get("comment") ?? "").trim();
+
+    if (!isUuid(collaboratorId)) {
+      return fail("Colaborador no válido.");
+    }
+
+    if (!name || !church) {
+      return fail("Nombre e iglesia son obligatorios.");
+    }
+
+    if (name.length > 120 || church.length > 160 || comment.length > 240) {
+      return fail("Nombre, iglesia o comentario demasiado largos.");
+    }
+
+    const { error } = await auth.supabase
+      .from("collaborators")
+      .update({ name, church, comment: comment || null })
+      .eq("id", collaboratorId);
+
+    if (error) {
+      logSupabaseError("No se pudo actualizar el colaborador", error);
+      return fail("No se pudo actualizar el colaborador.");
+    }
+
+    return succeed("colaborador_actualizado");
   }
 
   if (action === "collaborator_delete") {
@@ -392,6 +426,47 @@ if (authorized && Astro.request.method === "POST") {
     return succeed("instrumento_agregado");
   }
 
+  if (action === "instrument_update") {
+    const instrumentId = String(form.get("instrument_id") ?? "");
+    const name = String(form.get("name") ?? "").trim();
+    const slug = slugify(name);
+
+    if (!isUuid(instrumentId) || !name || name.length > 80 || !slug) {
+      return fail("Nombre de instrumento no válido.");
+    }
+
+    const { data: category, error: categoryError } = await auth.supabase
+      .from("tag_categories")
+      .select("id")
+      .eq("slug", INSTRUMENT_CATEGORY_SLUG)
+      .maybeSingle();
+
+    if (categoryError || !category) {
+      logSupabaseError(
+        "No se pudo encontrar la categoría de instrumentos",
+        categoryError,
+      );
+      return fail("No se pudo encontrar la categoría de instrumentos.");
+    }
+
+    const { error } = await auth.supabase
+      .from("tags")
+      .update({ name, slug })
+      .eq("id", instrumentId)
+      .eq("category_id", category.id);
+
+    if (error) {
+      logSupabaseError("No se pudo renombrar el instrumento", error);
+      return fail(
+        error.code === "23505"
+          ? "Ya existe un instrumento con ese nombre."
+          : "No se pudo renombrar el instrumento.",
+      );
+    }
+
+    return succeed("instrumento_actualizado");
+  }
+
   if (action === "instrument_delete") {
     const instrumentId = String(form.get("instrument_id") ?? "");
 
@@ -531,7 +606,7 @@ if (authorized) {
     auth.supabase.rpc("admin_list_audit_logs", { p_limit: 100 }),
     auth.supabase
       .from("collaborators")
-      .select("id,name,church,created_at")
+      .select("id,name,church,comment,created_at")
       .order("created_at", { ascending: false }),
     auth.supabase
       .from("collections")
@@ -628,7 +703,9 @@ const okMessage =
             ? "Colaborador agregado."
             : ok === "colaborador_eliminado"
               ? "Colaborador eliminado."
-              : ok === "coleccion_creada"
+              : ok === "colaborador_actualizado"
+                ? "Colaborador actualizado."
+                : ok === "coleccion_creada"
                 ? "Colección creada."
                 : ok === "coleccion_renombrada"
                   ? "Colección renombrada."
@@ -638,7 +715,9 @@ const okMessage =
                       ? "Partituras de la colección actualizadas."
                       : ok === "instrumento_agregado"
                         ? "Instrumento agregado."
-                        : ok === "instrumento_eliminado"
+                        : ok === "instrumento_actualizado"
+                          ? "Instrumento renombrado."
+                          : ok === "instrumento_eliminado"
                           ? "Instrumento eliminado."
                           : null;
 
@@ -715,12 +794,12 @@ const tabMeta: Record<AdminTab, { title: string; description: string }> = {
   colaboradores: {
     title: "Colaboradores",
     description:
-      "Iglesias y congregaciones visibles en la página pública de colaboradores.",
+      "Edita los nombres, iglesias y comentarios visibles en la página pública de colaboradores.",
   },
   instrumentos: {
     title: "Instrumentos",
     description:
-      "Agrega o elimina instrumentos disponibles en el catálogo y en la edición.",
+      "Agrega, renombra o elimina instrumentos disponibles en el catálogo y en la edición.",
   },
   trazabilidad: {
     title: "Trazabilidad",
@@ -1505,7 +1584,7 @@ const tabLinkBase =
               <section class="mt-6">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-2xl border-2 border-primary/30 bg-white p-5 shadow-md sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                  class="grid gap-3 rounded-2xl border-2 border-primary/30 bg-white p-5 shadow-md sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
                 >
                   <input
                     type="hidden"
@@ -1545,6 +1624,25 @@ const tabLinkBase =
                       class={inputClass}
                     />
                   </div>
+                  <div class="space-y-1.5">
+                    <label
+                      for="collaborator-comment"
+                      class="text-sm font-medium"
+                    >
+                      Comentario o mensaje{" "}
+                      <span class="font-normal text-muted-foreground">
+                        (opcional)
+                      </span>
+                    </label>
+                    <input
+                      id="collaborator-comment"
+                      name="comment"
+                      type="text"
+                      maxlength="240"
+                      placeholder="Ej. Aporte de repertorio, Transcriptor"
+                      class={inputClass}
+                    />
+                  </div>
                   <button
                     type="submit"
                     class={buttonVariants({ size: "sm" })}
@@ -1564,7 +1662,7 @@ const tabLinkBase =
                   <div
                     class="mt-4 overflow-x-auto rounded-2xl border bg-white shadow-sm"
                   >
-                    <table class="w-full min-w-[36rem] text-left text-sm">
+                    <table class="w-full min-w-[56rem] text-left text-sm">
                       <thead
                         class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
                       >
@@ -1576,10 +1674,13 @@ const tabLinkBase =
                             Iglesia
                           </th>
                           <th scope="col" class="px-4 py-3 font-semibold">
+                            Comentario
+                          </th>
+                          <th scope="col" class="px-4 py-3 font-semibold">
                             Alta
                           </th>
                           <th scope="col" class="px-4 py-3 font-semibold">
-                            Acción
+                            Acciones
                           </th>
                         </tr>
                       </thead>
@@ -1587,7 +1688,7 @@ const tabLinkBase =
                         {collaborators.length === 0 ? (
                           <tr>
                             <td
-                              colspan="4"
+                              colspan="5"
                               class="px-4 py-10 text-center text-muted-foreground"
                             >
                               No hay colaboradores registrados.
@@ -1596,11 +1697,41 @@ const tabLinkBase =
                         ) : (
                           collaborators.map((collaborator) => (
                             <tr class="border-b last:border-b-0 align-top">
-                              <td class="px-4 py-3 font-medium">
-                                {collaborator.name}
+                              <td class="px-4 py-3">
+                                <input
+                                  form={`collaborator-update-${collaborator.id}`}
+                                  name="name"
+                                  type="text"
+                                  required
+                                  maxlength="120"
+                                  value={collaborator.name}
+                                  class={inputClass}
+                                  aria-label={`Nombre de ${collaborator.name}`}
+                                />
                               </td>
-                              <td class="px-4 py-3 text-muted-foreground">
-                                {collaborator.church}
+                              <td class="px-4 py-3">
+                                <input
+                                  form={`collaborator-update-${collaborator.id}`}
+                                  name="church"
+                                  type="text"
+                                  required
+                                  maxlength="160"
+                                  value={collaborator.church}
+                                  class={inputClass}
+                                  aria-label={`Iglesia de ${collaborator.name}`}
+                                />
+                              </td>
+                              <td class="px-4 py-3">
+                                <input
+                                  form={`collaborator-update-${collaborator.id}`}
+                                  name="comment"
+                                  type="text"
+                                  maxlength="240"
+                                  value={collaborator.comment ?? ""}
+                                  placeholder="Opcional"
+                                  class={inputClass}
+                                  aria-label={`Comentario de ${collaborator.name}`}
+                                />
                               </td>
                               <td
                                 class="px-4 py-3 text-xs text-muted-foreground"
@@ -1608,35 +1739,65 @@ const tabLinkBase =
                                 {formatDate(collaborator.created_at)}
                               </td>
                               <td class="px-4 py-3">
-                                <form
-                                  method="post"
-                                  data-confirm="¿Eliminar este colaborador?"
+                                <div
+                                  class="flex flex-wrap items-center gap-2"
                                 >
-                                  <input
-                                    type="hidden"
-                                    name="action"
-                                    value="collaborator_delete"
-                                  />
-                                  <input
-                                    type="hidden"
-                                    name="tab"
-                                    value="colaboradores"
-                                  />
-                                  <input
-                                    type="hidden"
-                                    name="collaborator_id"
-                                    value={collaborator.id}
-                                  />
-                                  <button
-                                    type="submit"
-                                    class={buttonVariants({
-                                      variant: "destructive",
-                                      size: "sm",
-                                    })}
+                                  <form
+                                    id={`collaborator-update-${collaborator.id}`}
+                                    method="post"
                                   >
-                                    Eliminar
-                                  </button>
-                                </form>
+                                    <input
+                                      type="hidden"
+                                      name="action"
+                                      value="collaborator_update"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="tab"
+                                      value="colaboradores"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="collaborator_id"
+                                      value={collaborator.id}
+                                    />
+                                    <button
+                                      type="submit"
+                                      class={buttonVariants({ size: "sm" })}
+                                    >
+                                      Guardar
+                                    </button>
+                                  </form>
+                                  <form
+                                    method="post"
+                                    data-confirm="¿Eliminar este colaborador?"
+                                  >
+                                    <input
+                                      type="hidden"
+                                      name="action"
+                                      value="collaborator_delete"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="tab"
+                                      value="colaboradores"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="collaborator_id"
+                                      value={collaborator.id}
+                                    />
+                                    <button
+                                      type="submit"
+                                      class={buttonVariants({
+                                        variant: "destructive",
+                                        size: "sm",
+                                      })}
+                                    >
+                                      Eliminar
+                                    </button>
+                                  </form>
+                                </div>
                               </td>
                             </tr>
                           ))
@@ -1685,7 +1846,7 @@ const tabLinkBase =
                 <div
                   class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
                 >
-                  <table class="w-full min-w-[32rem] text-left text-sm">
+                  <table class="w-full min-w-[36rem] text-left text-sm">
                     <thead
                       class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
                     >
@@ -1694,7 +1855,7 @@ const tabLinkBase =
                           Instrumento
                         </th>
                         <th scope="col" class="px-4 py-3 font-semibold">
-                          Acción
+                          Acciones
                         </th>
                       </tr>
                     </thead>
@@ -1711,39 +1872,78 @@ const tabLinkBase =
                       ) : (
                         instruments.map((instrument) => (
                           <tr class="border-b last:border-b-0">
-                            <td class="px-4 py-3 font-medium">
-                              {instrument.name}
+                            <td class="px-4 py-3">
+                              <input
+                                form={`instrument-update-${instrument.id}`}
+                                name="name"
+                                type="text"
+                                required
+                                maxlength="80"
+                                value={instrument.name}
+                                class={inputClass}
+                                aria-label={`Nombre de ${instrument.name}`}
+                              />
                             </td>
                             <td class="px-4 py-3">
-                              <form
-                                method="post"
-                                data-confirm={`¿Eliminar el instrumento "${instrument.name}"? Se quitará de las partituras que lo usen.`}
+                              <div
+                                class="flex flex-wrap items-center gap-2"
                               >
-                                <input
-                                  type="hidden"
-                                  name="action"
-                                  value="instrument_delete"
-                                />
-                                <input
-                                  type="hidden"
-                                  name="tab"
-                                  value="instrumentos"
-                                />
-                                <input
-                                  type="hidden"
-                                  name="instrument_id"
-                                  value={instrument.id}
-                                />
-                                <button
-                                  type="submit"
-                                  class={buttonVariants({
-                                    variant: "destructive",
-                                    size: "sm",
-                                  })}
+                                <form
+                                  id={`instrument-update-${instrument.id}`}
+                                  method="post"
                                 >
-                                  Eliminar
-                                </button>
-                              </form>
+                                  <input
+                                    type="hidden"
+                                    name="action"
+                                    value="instrument_update"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="tab"
+                                    value="instrumentos"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="instrument_id"
+                                    value={instrument.id}
+                                  />
+                                  <button
+                                    type="submit"
+                                    class={buttonVariants({ size: "sm" })}
+                                  >
+                                    Guardar
+                                  </button>
+                                </form>
+                                <form
+                                  method="post"
+                                  data-confirm={`¿Eliminar el instrumento "${instrument.name}"? Se quitará de las partituras que lo usen.`}
+                                >
+                                  <input
+                                    type="hidden"
+                                    name="action"
+                                    value="instrument_delete"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="tab"
+                                    value="instrumentos"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="instrument_id"
+                                    value={instrument.id}
+                                  />
+                                  <button
+                                    type="submit"
+                                    class={buttonVariants({
+                                      variant: "destructive",
+                                      size: "sm",
+                                    })}
+                                  >
+                                    Eliminar
+                                  </button>
+                                </form>
+                              </div>
                             </td>
                           </tr>
                         ))

@@ -8,6 +8,7 @@ export const prerender = false;
 type CollaboratorRow = {
   name: string;
   church: string;
+  comment: string | null;
 };
 
 let collaborators: CollaboratorRow[] = [];
@@ -16,7 +17,7 @@ let loadError = false;
 try {
   const { data, error } = await getSupabase()
     .from("collaborators")
-    .select("name,church")
+    .select("name,church,comment")
     .order("created_at", { ascending: true });
 
   if (error) {
@@ -68,6 +69,11 @@ try {
               <p class="mt-0.5 text-sm text-muted-foreground">
                 {collaborator.church}
               </p>
+              {collaborator.comment && (
+                <p class="mt-1 text-xs text-muted-foreground/80">
+                  {collaborator.comment}
+                </p>
+              )}
             </li>
           ))}
         </ul>
