@@ -6,10 +6,15 @@ import {
   getInstrumentTags,
   INSTRUMENT_CATEGORY_SLUG,
 } from "@/lib/catalog";
+import { createServiceRoleClient } from "@/lib/invitations";
 import { isUuid } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
 import type { Collection, Tag } from "@/lib/types";
-import { removePdfFromStorage } from "@/lib/uploads";
+import {
+  readPdfFile,
+  removePdfFromStorage,
+  uploadPdfToStorage,
+} from "@/lib/uploads";
 
 export const prerender = false;
 
@@ -106,6 +111,11 @@ type CollectionMembershipRow = {
   score_id: string;
 };
 
+type ScoreInstrumentRow = {
+  score_id: string;
+  tag_id: string;
+};
+
 const slugify = (value: string) =>
   value
     .normalize("NFKD")
@@ -114,6 +124,16 @@ const slugify = (value: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
+
+const baseName = (filename: string): string => {
+  const clean = filename
+    .replace(/^.*[\\/]/, "")
+    .replace(/\.pdf$/i, "")
+    .trim()
+    .slice(0, 200);
+
+  return clean || "Partitura";
+};
 
 if (authorized && Astro.request.method === "POST") {
   if (!isSameOrigin(Astro.request)) {
@@ -386,6 +406,153 @@ if (authorized && Astro.request.method === "POST") {
     return succeed("coleccion_asignada");
   }
 
+  if (action === "collection_upload") {
+    const collectionId = String(form.get("collection_id") ?? "");
+
+    if (!isUuid(collectionId)) {
+      return fail("Colección no válida.");
+    }
+
+    const { data: collectionRow, error: collectionLookupError } =
+      await auth.supabase
+        .from("collections")
+        .select("id,name")
+        .eq("id", collectionId)
+        .maybeSingle();
+
+    if (collectionLookupError || !collectionRow) {
+      logSupabaseError(
+        "No se pudo encontrar la colección para subir PDFs",
+        collectionLookupError,
+      );
+      return fail("No se pudo encontrar la colección.");
+    }
+
+    const instrumentTagIds = [
+      ...new Set(
+        [...form.getAll("instruments"), form.get("instrument")]
+          .map((value) => String(value ?? "").trim())
+          .filter(isUuid),
+      ),
+    ];
+    const files = [...form.getAll("files"), ...form.getAll("file")].filter(
+      (entry): entry is File => entry instanceof File && entry.size > 0,
+    );
+
+    if (files.length === 0) {
+      return fail("Selecciona al menos un archivo PDF.");
+    }
+
+    let uploaded = 0;
+    let failed = 0;
+
+    for (const file of files) {
+      let pdf;
+      try {
+        pdf = await readPdfFile(file);
+      } catch (error) {
+        logSupabaseError("No se pudo leer un PDF del lote", error);
+        failed += 1;
+        continue;
+      }
+
+      const displayName = baseName(pdf.originalFilename);
+      const objectKey = crypto.randomUUID();
+
+      try {
+        await uploadPdfToStorage(objectKey, pdf.bytes);
+      } catch (error) {
+        logSupabaseError("No se pudo subir el PDF a Storage", error);
+        failed += 1;
+        continue;
+      }
+
+      const { data: newScoreId, error: scoreError } = await auth.supabase.rpc(
+        "create_score_with_tags",
+        {
+          p_song_title: displayName,
+          p_composer: null,
+          p_display_name: displayName,
+          p_version_label: null,
+          p_r2_key: objectKey,
+          p_sha256: pdf.sha256,
+          p_size_bytes: pdf.size,
+          p_original_filename: pdf.originalFilename,
+          p_tag_ids: instrumentTagIds,
+          p_new_tags: [],
+          p_new_tag_category: null,
+        },
+      );
+
+      if (
+        scoreError ||
+        typeof newScoreId !== "string" ||
+        !isUuid(newScoreId)
+      ) {
+        await removePdfFromStorage(objectKey);
+        logSupabaseError(
+          "No se pudo registrar una partitura del lote",
+          scoreError,
+        );
+        failed += 1;
+        continue;
+      }
+
+      const { error: linkError } = await auth.supabase
+        .from("collection_scores")
+        .insert({
+          collection_id: collectionId,
+          score_id: newScoreId,
+        });
+
+      if (linkError) {
+        logSupabaseError(
+          "No se pudo vincular una partitura a la colección",
+          linkError,
+        );
+      }
+
+      uploaded += 1;
+    }
+
+    if (uploaded === 0) {
+      return fail("No se pudo subir ningún archivo PDF a la colección.");
+    }
+
+    try {
+      const audit = createServiceRoleClient();
+      const { error: auditError } = await audit.from("audit_logs").insert({
+        actor_id: auth.user.id,
+        action: "collection.scores_updated",
+        target_type: "collection",
+        target_id: collectionId,
+        details: {
+          collection_name: collectionRow.name,
+          uploaded,
+          failed,
+        },
+      });
+
+      if (auditError) {
+        logSupabaseError(
+          "No se pudo registrar la subida masiva en auditoría",
+          auditError,
+        );
+      }
+    } catch (error) {
+      logSupabaseError(
+        "No se pudo registrar la subida masiva en auditoría",
+        error,
+      );
+    }
+
+    return redirectWith({
+      ok: "pdfs_subidos",
+      subidos: String(uploaded),
+      fallidos: String(failed),
+    });
+  }
+
   if (action === "instrument_create") {
     const name = String(form.get("name") ?? "").trim();
     const slug = slugify(name);
@@ -510,8 +677,13 @@ if (authorized && Astro.request.method === "POST") {
 
   if (action === "update") {
     const displayName = String(form.get("display_name") ?? "").trim();
-    const rawInstrument = String(form.get("instrument") ?? "").trim();
-    const tagIds = isUuid(rawInstrument) ? [rawInstrument] : [];
+    const tagIds = [
+      ...new Set(
+        [...form.getAll("instruments"), form.get("instrument")]
+          .map((value) => String(value ?? "").trim())
+          .filter(isUuid),
+      ),
+    ];
 
     if (!displayName) {
       return fail("El nombre es obligatorio.");
@@ -584,6 +756,7 @@ let auditLogs: AuditLogRow[] = [];
 let collaborators: AdminCollaboratorRow[] = [];
 let collections: Collection[] = [];
 let memberships: CollectionMembershipRow[] = [];
+let scoreInstrumentRows: ScoreInstrumentRow[] = [];
 let loadError = false;
 let usersLoadError = false;
 let auditLoadError = false;
@@ -628,6 +801,25 @@ if (authorized) {
   }
 
   instruments = instrumentResult;
+
+  if (instruments.length > 0) {
+    const { data: scoreTagData, error: scoreTagError } = await auth.supabase
+      .from("score_tags")
+      .select("score_id,tag_id")
+      .in(
+        "tag_id",
+        instruments.map((instrument) => instrument.id),
+      );
+
+    if (scoreTagError) {
+      logSupabaseError(
+        "No se pudieron cargar los instrumentos asignados",
+        scoreTagError,
+      );
+    } else {
+      scoreInstrumentRows = (scoreTagData ?? []) as ScoreInstrumentRow[];
+    }
+  }
 
   if (usersResult.error) {
     logSupabaseError("No se pudo cargar la lista de usuarios", usersResult.error);
@@ -687,39 +879,69 @@ const collectionViews = collections.map((collection) => ({
   scoreIds: membershipsByCollection.get(collection.id) ?? new Set<string>(),
 }));
 
+const scoreInstrumentsByScore = new Map<string, Set<string>>();
+for (const row of scoreInstrumentRows) {
+  const set = scoreInstrumentsByScore.get(row.score_id) ?? new Set<string>();
+  set.add(row.tag_id);
+  scoreInstrumentsByScore.set(row.score_id, set);
+}
+
+const instrumentNameById = new Map(
+  instruments.map((instrument) => [instrument.id, instrument.name] as const),
+);
+
+const scoreNameById = new Map(
+  scores.map((score) => [score.score_id, score.display_name] as const),
+);
+
+const assignedInstrumentNames = (scoreId: string): string[] => {
+  const ids = scoreInstrumentsByScore.get(scoreId);
+
+  if (!ids) return [];
+
+  return [...ids]
+    .map((id) => instrumentNameById.get(id))
+    .filter((name): name is string => Boolean(name))
+    .sort((a, b) => a.localeCompare(b, "es"));
+};
+
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 300 ? rawError : null;
 const ok = Astro.url.searchParams.get("ok");
-const okMessage =
-  ok === "actualizada"
-    ? "Partitura actualizada."
-    : ok === "archivada"
-      ? "Partitura archivada."
-      : ok === "eliminada"
-        ? "Partitura eliminada definitivamente."
-        : ok === "rol"
-          ? "Rol actualizado."
-          : ok === "colaborador"
-            ? "Colaborador agregado."
-            : ok === "colaborador_eliminado"
-              ? "Colaborador eliminado."
-              : ok === "colaborador_actualizado"
-                ? "Colaborador actualizado."
-                : ok === "coleccion_creada"
-                ? "Colección creada."
-                : ok === "coleccion_renombrada"
-                  ? "Colección renombrada."
-                  : ok === "coleccion_eliminada"
-                    ? "Colección eliminada."
-                    : ok === "coleccion_asignada"
-                      ? "Partituras de la colección actualizadas."
-                      : ok === "instrumento_agregado"
-                        ? "Instrumento agregado."
-                        : ok === "instrumento_actualizado"
-                          ? "Instrumento renombrado."
-                          : ok === "instrumento_eliminado"
-                          ? "Instrumento eliminado."
-                          : null;
+const uploadedParam = Astro.url.searchParams.get("subidos");
+const failedParam = Astro.url.searchParams.get("fallidos");
+
+const okMessages: Record<string, string> = {
+  actualizada: "Partitura actualizada.",
+  archivada: "Partitura archivada.",
+  eliminada: "Partitura eliminada definitivamente.",
+  rol: "Rol actualizado.",
+  colaborador: "Colaborador agregado.",
+  colaborador_eliminado: "Colaborador eliminado.",
+  colaborador_actualizado: "Colaborador actualizado.",
+  coleccion_creada: "Colección creada.",
+  coleccion_renombrada: "Colección renombrada.",
+  coleccion_eliminada: "Colección eliminada.",
+  coleccion_asignada: "Partituras de la colección actualizadas.",
+  instrumento_agregado: "Instrumento agregado.",
+  instrumento_actualizado: "Instrumento renombrado.",
+  instrumento_eliminado: "Instrumento eliminado.",
+};
+
+let okMessage = ok ? (okMessages[ok] ?? null) : null;
+
+if (ok === "pdfs_subidos") {
+  const uploadedCount = Number.parseInt(uploadedParam ?? "", 10);
+  const failedCount = Number.parseInt(failedParam ?? "", 10);
+  const base = Number.isFinite(uploadedCount)
+    ? `${uploadedCount} archivo(s) subido(s) a la colección.`
+    : "PDFs subidos a la colección.";
+
+  okMessage =
+    Number.isFinite(failedCount) && failedCount > 0
+      ? `${base} ${failedCount} no se pudieron subir.`
+      : base;
+}
 
 const dateFormat = new Intl.DateTimeFormat("es", {
   day: "2-digit",
@@ -750,14 +972,196 @@ const formatSize = (value: number | null) => {
   return `${(value / (1024 * 1024)).toFixed(2)} MB`;
 };
 
-const formatDetails = (value: unknown) => {
+const isUuidText = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+const firstDetailString = (
+  record: Record<string, unknown>,
+  keys: string[],
+): string | null => {
+  for (const key of keys) {
+    const value = record[key];
+
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed && !isUuidText(trimmed)) return trimmed;
+    }
+  }
+
+  return null;
+};
+
+const firstDetailNumber = (
+  record: Record<string, unknown>,
+  keys: string[],
+): number | null => {
+  for (const key of keys) {
+    const value = record[key];
+
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+
+    if (typeof value === "string" && value.trim()) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+
+  return null;
+};
+
+const actionLabels: Record<string, string> = {
+  "score.uploaded": "Partitura subida",
+  "score.updated": "Partitura editada",
+  "score.archived": "Partitura archivada",
+  "score.restored": "Partitura restaurada",
+  "score.deleted": "Partitura eliminada",
+  "collection.created": "Colección creada",
+  "collection.updated": "Colección renombrada",
+  "collection.renamed": "Colección renombrada",
+  "collection.deleted": "Colección eliminada",
+  "collection.scores_updated": "Partituras de colección actualizadas",
+  "collection.score_added": "Partitura agregada a colección",
+  "collection.score_removed": "Partitura quitada de colección",
+  "collaborator.created": "Colaborador agregado",
+  "collaborator.updated": "Colaborador editado",
+  "collaborator.deleted": "Colaborador eliminado",
+  "instrument.created": "Instrumento agregado",
+  "instrument.updated": "Instrumento editado",
+  "instrument.deleted": "Instrumento eliminado",
+  "user.role_changed": "Rol de usuario actualizado",
+  "user.updated": "Rol de usuario actualizado",
+};
+
+const actionLabel = (action: string) => {
+  const known = actionLabels[action];
+  if (known) return known;
+
+  if (action.startsWith("collaborator.")) return "Colaborador actualizado";
+  if (action.startsWith("instrument.")) return "Instrumento actualizado";
+  if (action.startsWith("user.")) return "Rol de usuario actualizado";
+  if (action.startsWith("score.")) return "Partitura actualizada";
+  if (action.startsWith("collection.")) return "Colección actualizada";
+
+  return action;
+};
+
+const detailKeyLabels: Record<string, string> = {
+  display_name: "Partitura",
+  name: "Nombre",
+  slug: "Slug",
+  role: "Rol",
+  old_role: "Rol anterior",
+  new_role: "Rol nuevo",
+  status: "Estado",
+  church: "Iglesia",
+  comment: "Comentario",
+  size_bytes: "Tamaño",
+  uploaded: "Archivos subidos",
+  failed: "Archivos fallidos",
+  count: "Cantidad",
+};
+
+const formatAuditDetails = (log: AuditLogRow): string => {
+  const value = log.details;
+
   if (value === null || value === undefined) return "—";
-  try {
-    const text = JSON.stringify(value);
-    return text.length > 240 ? `${text.slice(0, 240)}…` : text;
-  } catch {
+
+  if (typeof value !== "object" || Array.isArray(value)) {
+    return String(value);
+  }
+
+  const record = value as Record<string, unknown>;
+  const name = firstDetailString(record, [
+    "display_name",
+    "collection_name",
+    "song_title",
+    "title",
+    "name",
+  ]);
+  const collectionName = firstDetailString(record, ["collection_name"]);
+  const uploaded = firstDetailNumber(record, ["uploaded", "count", "archivos"]);
+  const oldRole = firstDetailString(record, ["old_role"]);
+  const newRole = firstDetailString(record, ["new_role", "role"]);
+  const detailScoreId =
+    typeof record.score_id === "string" ? record.score_id : null;
+  const detailScoreName = detailScoreId
+    ? (scoreNameById.get(detailScoreId) ?? null)
+    : null;
+  const targetScoreName =
+    log.target_type === "score" && log.target_id
+      ? (scoreNameById.get(log.target_id) ?? null)
+      : null;
+
+  if (uploaded !== null) {
+    return `${uploaded} archivo(s) subidos a ${
+      collectionName ? `"${collectionName}"` : "la colección"
+    }`;
+  }
+
+  if (log.action === "collection.score_added") {
+    const scoreName = name ?? detailScoreName;
+    return scoreName
+      ? `Partitura: "${scoreName}"`
+      : "Partitura agregada a la colección.";
+  }
+
+  if (log.action === "collection.score_removed") {
+    const scoreName = name ?? detailScoreName;
+    return scoreName
+      ? `Partitura: "${scoreName}"`
+      : "Partitura quitada de la colección.";
+  }
+
+  if (log.target_type === "score") {
+    const scoreName = name ?? targetScoreName;
+    return scoreName ? `Partitura: "${scoreName}"` : "—";
+  }
+
+  if (log.target_type === "collection") {
+    return name ? `Colección: "${name}"` : "—";
+  }
+
+  if (log.target_type === "instrument") {
+    return name ? `Instrumento: "${name}"` : "—";
+  }
+
+  if (log.target_type === "collaborator") {
+    return name ? `Colaborador: "${name}"` : "—";
+  }
+
+  if (log.target_type === "user" || log.action.startsWith("user.")) {
+    if (oldRole && newRole) {
+      return `Rol: ${roleLabel(oldRole)} → ${roleLabel(newRole)}`;
+    }
+
+    if (newRole) return `Rol: ${roleLabel(newRole)}`;
+
+    const status = firstDetailString(record, ["status", "new_status"]);
+    if (status) {
+      return status === "active" ? "Estado: Activo" : "Estado: Suspendido";
+    }
+
     return "—";
   }
+
+  const parts: string[] = [];
+
+  for (const [key, rawValue] of Object.entries(record)) {
+    if (key === "id" || key.endsWith("_id") || key === "r2_key") continue;
+
+    if (typeof rawValue === "string") {
+      const trimmed = rawValue.trim();
+      if (!trimmed || isUuidText(trimmed) || trimmed.length > 120) continue;
+      parts.push(`${detailKeyLabels[key] ?? key}: ${trimmed}`);
+    } else if (
+      typeof rawValue === "number" ||
+      typeof rawValue === "boolean"
+    ) {
+      parts.push(`${detailKeyLabels[key] ?? key}: ${String(rawValue)}`);
+    }
+  }
+
+  return parts.length > 0 ? parts.join(" · ") : "—";
 };
 
 const roleLabel = (role: string) => {
@@ -1062,29 +1466,66 @@ const tabLinkBase =
                                 </p>
                               </td>
                               <td class="px-4 py-3">
-                                <select
-                                  form={`update-${score.score_id}`}
-                                  name="instrument"
-                                  class={selectClass}
-                                  aria-label={`Instrumento de ${score.display_name}`}
-                                >
-                                  <option
-                                    value=""
-                                    selected={!score.instrument_tag_id}
+                                <details class="relative">
+                                  <summary
+                                    class="flex h-9 w-full min-w-[11rem] cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
+                                    aria-label={`Instrumentos de ${score.display_name}`}
                                   >
-                                    Sin asignar
-                                  </option>
-                                  {instruments.map((instrument) => (
-                                    <option
-                                      value={instrument.id}
-                                      selected={
-                                        instrument.id === score.instrument_tag_id
-                                      }
+                                    <span class="truncate">
+                                      {assignedInstrumentNames(
+                                        score.score_id,
+                                      ).join(", ") || "Sin asignar"}
+                                    </span>
+                                    <span
+                                      aria-hidden="true"
+                                      class="text-xs text-muted-foreground"
                                     >
-                                      {instrument.name}
-                                    </option>
-                                  ))}
-                                </select>
+                                      ▾
+                                    </span>
+                                  </summary>
+                                  <div
+                                    class="absolute left-0 z-50 mt-2 w-72 rounded-xl border bg-white p-3 shadow-xl"
+                                  >
+                                    {instruments.length === 0 ? (
+                                      <p class="text-xs text-muted-foreground">
+                                        No hay instrumentos configurados.
+                                      </p>
+                                    ) : (
+                                      <>
+                                        <div
+                                          class="max-h-56 space-y-1 overflow-y-auto"
+                                        >
+                                          {instruments.map((instrument) => (
+                                            <label class="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm hover:bg-muted/60">
+                                              <input
+                                                type="checkbox"
+                                                form={`update-${score.score_id}`}
+                                                name="instruments"
+                                                value={instrument.id}
+                                                data-instrument-name={
+                                                  instrument.name
+                                                }
+                                                checked={
+                                                  scoreInstrumentsByScore
+                                                    .get(score.score_id)
+                                                    ?.has(instrument.id) ?? false
+                                                }
+                                              />
+                                              <span>{instrument.name}</span>
+                                            </label>
+                                          ))}
+                                        </div>
+                                        <button
+                                          type="button"
+                                          data-chart-toggle
+                                          class="mt-2 w-full rounded-md border border-primary/40 bg-primary/5 px-2 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                                        >
+                                          Chart (Piano, Bajo, Guitarra)
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </details>
                               </td>
                               <td class="px-4 py-3">
                                 <div class="flex flex-col gap-1">
@@ -1369,6 +1810,87 @@ const tabLinkBase =
                         </form>
                       </div>
 
+                      <form
+                        method="post"
+                        enctype="multipart/form-data"
+                        class="border-b bg-muted/20 p-4"
+                      >
+                        <input
+                          type="hidden"
+                          name="action"
+                          value="collection_upload"
+                        />
+                        <input
+                          type="hidden"
+                          name="tab"
+                          value="colecciones"
+                        />
+                        <input
+                          type="hidden"
+                          name="collection_id"
+                          value={collection.id}
+                        />
+
+                        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                          <div class="space-y-1.5">
+                            <label
+                              for={`collection-files-${collection.id}`}
+                              class="text-sm font-medium"
+                            >
+                              Subir PDFs a esta colección
+                            </label>
+                            <input
+                              id={`collection-files-${collection.id}`}
+                              name="files"
+                              type="file"
+                              accept="application/pdf,.pdf"
+                              multiple
+                              class="block w-full cursor-pointer rounded-md border bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                              Se agregan al catálogo general y quedan vinculados
+                              a "{collection.name}". Si la colección se elimina,
+                              las partituras permanecen en el catálogo.
+                            </p>
+                          </div>
+                          <button
+                            type="submit"
+                            class={buttonVariants({ size: "sm" })}
+                          >
+                            Subir PDFs
+                          </button>
+                        </div>
+
+                        <fieldset class="mt-3">
+                          <legend class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Instrumentos (opcional)
+                          </legend>
+                          <div class="mt-2 flex flex-wrap items-center gap-2">
+                            {instruments.map((instrument) => (
+                              <label class="cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  name="instruments"
+                                  value={instrument.id}
+                                  data-instrument-name={instrument.name}
+                                  class="peer sr-only"
+                                />
+                                <span class="inline-flex items-center rounded-full border border-input bg-white px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+                                  {instrument.name}
+                                </span>
+                              </label>
+                            ))}
+                            <button
+                              type="button"
+                              data-chart-toggle
+                              class="rounded-full border border-primary/40 bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+                            >
+                              Chart (Piano, Bajo, Guitarra)
+                            </button>
+                          </div>
+                        </fieldset>
+                      </form>
+
                       <details class="p-4">
                         <summary
                           class="cursor-pointer text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
@@ -1397,24 +1919,37 @@ const tabLinkBase =
                               No hay partituras registradas para asignar.
                             </p>
                           ) : (
-                            <div
-                              class="grid max-h-72 gap-1 overflow-y-auto rounded-xl border p-3 sm:grid-cols-2"
-                            >
-                              {scores.map((score) => (
-                                <label class="flex items-start gap-2 rounded-md px-1 py-1 text-sm hover:bg-muted/50">
-                                  <input
-                                    type="checkbox"
-                                    name="score_ids"
-                                    value={score.score_id}
-                                    checked={collection.scoreIds.has(
-                                      score.score_id,
-                                    )}
-                                    class="mt-0.5"
-                                  />
-                                  <span>{score.display_name}</span>
-                                </label>
-                              ))}
-                            </div>
+                            <>
+                              <input
+                                type="search"
+                                placeholder="Filtrar partituras..."
+                                aria-label={`Filtrar partituras de ${collection.name}`}
+                                data-score-filter={`collection-scores-${collection.id}`}
+                                class="flex h-9 w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                              />
+                              <div
+                                id={`collection-scores-${collection.id}`}
+                                class="grid max-h-72 gap-1 overflow-y-auto rounded-xl border p-3 sm:grid-cols-2"
+                              >
+                                {scores.map((score) => (
+                                  <label
+                                    data-score-filter-item
+                                    class="flex items-start gap-2 rounded-md px-1 py-1 text-sm hover:bg-muted/50"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      name="score_ids"
+                                      value={score.score_id}
+                                      checked={collection.scoreIds.has(
+                                        score.score_id,
+                                      )}
+                                      class="mt-0.5"
+                                    />
+                                    <span>{score.display_name}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            </>
                           )}
 
                           <button
@@ -2011,15 +2546,13 @@ const tabLinkBase =
                                 <span
                                   class="w-fit rounded-full border px-2 py-0.5 text-xs"
                                 >
-                                  {log.action}
+                                  {actionLabel(log.action)}
                                 </span>
                               </td>
                               <td
                                 class="px-4 py-3 text-xs text-muted-foreground"
                               >
-                                <code class="break-all">
-                                  {formatDetails(log.details)}
-                                </code>
+                                {formatAuditDetails(log)}
                               </td>
                             </tr>
                           ))
@@ -2046,4 +2579,54 @@ const tabLinkBase =
       }
     });
   });
+
+  const normalizeInstrumentName = (value: string) =>
+    value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+
+  const isChartInstrument = (name: string) =>
+    ["piano", "teclado", "bajo", "guitarra"].includes(
+      normalizeInstrumentName(name),
+    );
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-chart-toggle]")
+    .forEach((button) => {
+      button.addEventListener("click", () => {
+        const scope =
+          button.closest("details") ?? button.closest("form") ?? document;
+
+        scope
+          .querySelectorAll<HTMLInputElement>('input[name="instruments"]')
+          .forEach((input) => {
+            if (isChartInstrument(input.dataset.instrumentName ?? "")) {
+              input.checked = true;
+            }
+          });
+      });
+    });
+
+  document
+    .querySelectorAll<HTMLInputElement>("[data-score-filter]")
+    .forEach((input) => {
+      const targetId = input.dataset.scoreFilter;
+      if (!targetId) return;
+
+      const container = document.getElementById(targetId);
+      if (!container) return;
+
+      input.addEventListener("input", () => {
+        const query = input.value.trim().toLocaleLowerCase("es");
+
+        container
+          .querySelectorAll<HTMLElement>("[data-score-filter-item]")
+          .forEach((item) => {
+            const text = item.textContent?.toLocaleLowerCase("es") ?? "";
+            item.hidden = query.length > 0 && !text.includes(query);
+          });
+      });
+    });
 </script>

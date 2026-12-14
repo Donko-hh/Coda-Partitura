@@ -465,6 +465,13 @@ const inputClass =
 
                 <fieldset class="space-y-1.5">
                   <legend class="text-sm font-medium">Instrumentos</legend>
+                  <button
+                    type="button"
+                    data-chart-toggle
+                    class="rounded-full border border-primary/40 bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+                  >
+                    Chart (Piano, Bajo, Guitarra)
+                  </button>
                   <div class="flex flex-wrap gap-2">
                     {instruments.map((instrument) => (
                       <label class="cursor-pointer">
@@ -472,6 +479,7 @@ const inputClass =
                           type="checkbox"
                           name="instruments"
                           value={instrument.id}
+                          data-instrument-name={instrument.name}
                           checked={selectedInstrumentIds.has(instrument.id)}
                           class="peer sr-only"
                         />
@@ -580,3 +588,34 @@ const inputClass =
     </div>
   </main>
 </BaseLayout>
+
+<script>
+  const normalizeInstrumentName = (value: string) =>
+    value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+
+  const chartInstrumentNames = ["piano", "teclado", "bajo", "guitarra"];
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-chart-toggle]")
+    .forEach((button) => {
+      button.addEventListener("click", () => {
+        const form = button.closest("form");
+        if (!form) return;
+
+        form
+          .querySelectorAll<HTMLInputElement>('input[name="instruments"]')
+          .forEach((input) => {
+            const name = normalizeInstrumentName(
+              input.dataset.instrumentName ?? "",
+            );
+            if (chartInstrumentNames.includes(name)) {
+              input.checked = true;
+            }
+          });
+      });
+    });
+</script>

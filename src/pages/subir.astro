@@ -103,6 +103,13 @@ if (authorized) {
                 <legend class="text-sm font-medium">
                   Instrumentos (opcional)
                 </legend>
+                <button
+                  type="button"
+                  data-chart-toggle
+                  class="mt-2 rounded-full border border-primary/40 bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+                >
+                  Chart (Piano, Bajo, Guitarra)
+                </button>
                 <div class="mt-2 flex flex-wrap gap-2">
                   {instruments.map((instrument) => (
                     <label class="cursor-pointer">
@@ -110,6 +117,7 @@ if (authorized) {
                         type="checkbox"
                         name="instruments"
                         value={instrument.id}
+                        data-instrument-name={instrument.name}
                         class="peer sr-only"
                       />
                       <span class="inline-flex items-center rounded-full border border-input bg-transparent px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
@@ -231,6 +239,30 @@ if (authorized) {
     resultsList instanceof HTMLElement
   ) {
     const highlight = "border-primary";
+
+    const normalizeInstrumentName = (value: string) =>
+      value
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+
+    const chartInstrumentNames = ["piano", "teclado", "bajo", "guitarra"];
+
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-chart-toggle]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          for (const instrumentInput of instrumentInputs) {
+            const name = normalizeInstrumentName(
+              instrumentInput.dataset.instrumentName ?? "",
+            );
+            if (chartInstrumentNames.includes(name)) {
+              instrumentInput.checked = true;
+            }
+          }
+        });
+      });
 
     dropzone.addEventListener("dragover", (event) => {
       event.preventDefault();
