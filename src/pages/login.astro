@@ -12,6 +12,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
 const next = safeNext(Astro.url.searchParams.get("next"));
 const rawError = Astro.url.searchParams.get("error");
 const error = rawError && rawError.length <= 200 ? rawError : null;
+const registered = Astro.url.searchParams.get("registered") === "1";
 
 let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
 
@@ -81,10 +82,19 @@ const inputClass =
               Iniciar sesión
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
-              Introduce tu correo y contraseña. El registro público está
-              desactivado: el acceso se obtiene con una invitación del
-              administrador.
+              Introduce tu correo y contraseña para acceder a tus carpetas y al
+              catálogo.
             </p>
+
+            {registered && (
+              <p
+                role="status"
+                class="mt-5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+              >
+                Cuenta creada. Si tu proyecto exige confirmación por correo,
+                revisa tu bandeja de entrada antes de iniciar sesión.
+              </p>
+            )}
 
             {error && (
               <p
@@ -127,6 +137,16 @@ const inputClass =
                 Entrar
               </button>
             </form>
+
+            <p class="mt-5 text-center text-sm text-muted-foreground">
+              ¿No tienes cuenta?{" "}
+              <a
+                href={`/registro?next=${encodeURIComponent(next)}`}
+                class="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                Regístrate
+              </a>
+            </p>
           </>
         )
       }

@@ -49,6 +49,33 @@ type AdminScoreRow = {
   instrument_tag_id: string | null;
 };
 
+type AdminUserRow = {
+  user_id: string;
+  email: string | null;
+  role: "viewer" | "editor" | "admin";
+  status: string;
+  display_name: string | null;
+  created_at: string;
+};
+
+type AuditLogRow = {
+  id: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  details: unknown;
+  created_at: string;
+};
+
+type AdminCollaboratorRow = {
+  id: string;
+  name: string;
+  church: string;
+  created_at: string;
+};
+
 if (authorized && Astro.request.method === "POST") {
   if (!isSameOrigin(Astro.request)) {
     return Astro.redirect(
@@ -59,6 +86,97 @@ if (authorized && Astro.request.method === "POST") {
 
   const form = await Astro.request.formData();
   const action = String(form.get("action") ?? "");
+
+  if (action === "role") {
+    const userId = String(form.get("user_id") ?? "");
+    const role = String(form.get("role") ?? "");
+
+    if (!isUuid(userId) || (role !== "viewer" && role !== "editor")) {
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("Usuario o rol no válido.")}`,
+        303,
+      );
+    }
+
+    const { error } = await auth.supabase.rpc("update_user_role", {
+      p_user_id: userId,
+      p_role: role,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo cambiar el rol", error);
+      const message =
+        error.code === "P0001"
+          ? "No puedes cambiar tu propio rol de administrador."
+          : error.code === "42501"
+            ? "No tienes permiso para cambiar roles."
+            : "No se pudo cambiar el rol.";
+      return Astro.redirect(`/admin?error=${encodeURIComponent(message)}`, 303);
+    }
+
+    return Astro.redirect(`/admin?ok=rol`, 303);
+  }
+
+  if (action === "collaborator_create") {
+    const name = String(form.get("name") ?? "").trim();
+    const church = String(form.get("church") ?? "").trim();
+
+    if (!name || !church) {
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("Nombre e iglesia son obligatorios.")}`,
+        303,
+      );
+    }
+
+    if (name.length > 120 || church.length > 160) {
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("Nombre o iglesia demasiado largos.")}`,
+        303,
+      );
+    }
+
+    const { error } = await auth.supabase.from("collaborators").insert({
+      name,
+      church,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo agregar el colaborador", error);
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("No se pudo agregar el colaborador.")}`,
+        303,
+      );
+    }
+
+    return Astro.redirect(`/admin?ok=colaborador`, 303);
+  }
+
+  if (action === "collaborator_delete") {
+    const collaboratorId = String(form.get("collaborator_id") ?? "");
+
+    if (!isUuid(collaboratorId)) {
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("Colaborador no válido.")}`,
+        303,
+      );
+    }
+
+    const { error } = await auth.supabase
+      .from("collaborators")
+      .delete()
+      .eq("id", collaboratorId);
+
+    if (error) {
+      logSupabaseError("No se pudo eliminar el colaborador", error);
+      return Astro.redirect(
+        `/admin?error=${encodeURIComponent("No se pudo eliminar el colaborador.")}`,
+        303,
+      );
+    }
+
+    return Astro.redirect(`/admin?ok=colaborador_eliminado`, 303);
+  }
+
   const scoreId = String(form.get("score_id") ?? "");
 
   if (!isUuid(scoreId)) {
@@ -148,12 +266,30 @@ if (authorized && Astro.request.method === "POST") {
 
 let scores: AdminScoreRow[] = [];
 let instruments: Tag[] = [];
+let users: AdminUserRow[] = [];
+let auditLogs: AuditLogRow[] = [];
+let collaborators: AdminCollaboratorRow[] = [];
 let loadError = false;
+let usersLoadError = false;
+let auditLoadError = false;
+let collaboratorsLoadError = false;
 
 if (authorized) {
-  const [scoresResult, instrumentResult] = await Promise.all([
+  const [
+    scoresResult,
+    instrumentResult,
+    usersResult,
+    auditResult,
+    collaboratorsResult,
+  ] = await Promise.all([
     auth.supabase.rpc("admin_list_scores", { p_limit: 300, p_offset: 0 }),
     getInstrumentTags(),
+    auth.supabase.rpc("admin_list_users"),
+    auth.supabase.rpc("admin_list_audit_logs", { p_limit: 100 }),
+    auth.supabase
+      .from("collaborators")
+      .select("id,name,church,created_at")
+      .order("created_at", { ascending: false }),
   ]);
 
   if (scoresResult.error) {
@@ -164,6 +300,31 @@ if (authorized) {
   }
 
   instruments = instrumentResult;
+
+  if (usersResult.error) {
+    logSupabaseError("No se pudo cargar la lista de usuarios", usersResult.error);
+    usersLoadError = true;
+  } else {
+    users = (usersResult.data ?? []) as AdminUserRow[];
+  }
+
+  if (auditResult.error) {
+    logSupabaseError("No se pudo cargar la trazabilidad", auditResult.error);
+    auditLoadError = true;
+  } else {
+    auditLogs = (auditResult.data ?? []) as AuditLogRow[];
+  }
+
+  if (collaboratorsResult.error) {
+    logSupabaseError(
+      "No se pudo cargar la lista de colaboradores",
+      collaboratorsResult.error,
+    );
+    collaboratorsLoadError = true;
+  } else {
+    collaborators = (collaboratorsResult.data ??
+      []) as AdminCollaboratorRow[];
+  }
 }
 
 const rawError = Astro.url.searchParams.get("error");
@@ -176,7 +337,13 @@ const okMessage =
       ? "Partitura archivada."
       : ok === "eliminada"
         ? "Partitura eliminada definitivamente."
-        : null;
+        : ok === "rol"
+          ? "Rol actualizado."
+          : ok === "colaborador"
+            ? "Colaborador agregado."
+            : ok === "colaborador_eliminado"
+              ? "Colaborador eliminado."
+              : null;
 
 const dateFormat = new Intl.DateTimeFormat("es", {
   day: "2-digit",
@@ -184,14 +351,43 @@ const dateFormat = new Intl.DateTimeFormat("es", {
   year: "numeric",
 });
 
+const dateTimeFormat = new Intl.DateTimeFormat("es", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 const formatDate = (value: string | null) => {
   if (!value) return "—";
   return dateFormat.format(new Date(value));
 };
 
+const formatDateTime = (value: string | null) => {
+  if (!value) return "—";
+  return dateTimeFormat.format(new Date(value));
+};
+
 const formatSize = (value: number | null) => {
   if (!value) return "—";
   return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const formatDetails = (value: unknown) => {
+  if (value === null || value === undefined) return "—";
+  try {
+    const text = JSON.stringify(value);
+    return text.length > 240 ? `${text.slice(0, 240)}…` : text;
+  } catch {
+    return "—";
+  }
+};
+
+const roleLabel = (role: string) => {
+  if (role === "admin") return "Administrador";
+  if (role === "editor") return "Editor";
+  return "Usuario";
 };
 
 const inputClass =
@@ -454,6 +650,342 @@ const selectClass =
               </table>
             </div>
           )}
+
+          <section class="mt-10">
+            <div class="flex flex-col gap-1">
+              <h2 class="text-xl font-semibold tracking-tight">
+                Usuarios y roles
+              </h2>
+              <p class="text-sm text-muted-foreground">
+                Cambia entre usuario (solo lectura) y editor (puede subir y
+                editar PDFs). Cada cambio queda registrado en la trazabilidad.
+              </p>
+            </div>
+
+            {usersLoadError ? (
+              <p
+                role="alert"
+                class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              >
+                No se pudo cargar la lista de usuarios.
+              </p>
+            ) : (
+              <div class="mt-4 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+                <table class="w-full min-w-[48rem] text-left text-sm">
+                  <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th scope="col" class="px-4 py-3 font-semibold">Correo</th>
+                      <th scope="col" class="px-4 py-3 font-semibold">Nombre</th>
+                      <th scope="col" class="px-4 py-3 font-semibold">Rol</th>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Estado
+                      </th>
+                      <th scope="col" class="px-4 py-3 font-semibold">Alta</th>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Acción
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.length === 0 ? (
+                      <tr>
+                        <td
+                          colspan="6"
+                          class="px-4 py-10 text-center text-muted-foreground"
+                        >
+                          No hay usuarios registrados.
+                        </td>
+                      </tr>
+                    ) : (
+                      users.map((user) => (
+                        <tr class="border-b last:border-b-0 align-top">
+                          <td class="px-4 py-3 font-medium">
+                            {user.email ?? "—"}
+                          </td>
+                          <td class="px-4 py-3 text-muted-foreground">
+                            {user.display_name ?? "—"}
+                          </td>
+                          <td class="px-4 py-3">
+                            <span class="w-fit rounded-full border px-2 py-0.5 text-xs">
+                              {roleLabel(user.role)}
+                            </span>
+                          </td>
+                          <td class="px-4 py-3">
+                            <span
+                              class:list={[
+                                "w-fit rounded-full border px-2 py-0.5 text-xs",
+                                user.status !== "active" &&
+                                  "border-destructive/30 bg-destructive/10 text-destructive",
+                              ]}
+                            >
+                              {user.status === "active"
+                                ? "Activo"
+                                : "Suspendido"}
+                            </span>
+                          </td>
+                          <td class="px-4 py-3 text-xs text-muted-foreground">
+                            {formatDate(user.created_at)}
+                          </td>
+                          <td class="px-4 py-3">
+                            {user.role === "admin" ||
+                            user.user_id === auth.user?.id ? (
+                              <span class="text-xs text-muted-foreground">
+                                {user.role === "admin"
+                                  ? "Administrador"
+                                  : "Tu cuenta"}
+                              </span>
+                            ) : (
+                              <form method="post" class="flex items-center gap-2">
+                                <input
+                                  type="hidden"
+                                  name="action"
+                                  value="role"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="user_id"
+                                  value={user.user_id}
+                                />
+                                <select
+                                  name="role"
+                                  class={selectClass}
+                                  aria-label={`Rol de ${user.email ?? "usuario"}`}
+                                >
+                                  <option
+                                    value="viewer"
+                                    selected={user.role === "viewer"}
+                                  >
+                                    Usuario
+                                  </option>
+                                  <option
+                                    value="editor"
+                                    selected={user.role === "editor"}
+                                  >
+                                    Editor
+                                  </option>
+                                </select>
+                                <button
+                                  type="submit"
+                                  class={buttonVariants({ size: "sm" })}
+                                >
+                                  Guardar
+                                </button>
+                              </form>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section class="mt-10">
+            <div class="flex flex-col gap-1">
+              <h2 class="text-xl font-semibold tracking-tight">
+                Colaboradores
+              </h2>
+              <p class="text-sm text-muted-foreground">
+                Iglesias y congregaciones que aparecen en la página pública de
+                colaboradores. Solo se muestran nombre e iglesia.
+              </p>
+            </div>
+
+            <form
+              method="post"
+              class="mt-4 grid gap-3 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+            >
+              <input
+                type="hidden"
+                name="action"
+                value="collaborator_create"
+              />
+              <div class="space-y-1.5">
+                <label for="collaborator-name" class="text-sm font-medium">
+                  Nombre
+                </label>
+                <input
+                  id="collaborator-name"
+                  name="name"
+                  type="text"
+                  required
+                  maxlength="120"
+                  class={inputClass}
+                />
+              </div>
+              <div class="space-y-1.5">
+                <label for="collaborator-church" class="text-sm font-medium">
+                  Iglesia
+                </label>
+                <input
+                  id="collaborator-church"
+                  name="church"
+                  type="text"
+                  required
+                  maxlength="160"
+                  class={inputClass}
+                />
+              </div>
+              <button type="submit" class={buttonVariants({ size: "sm" })}>
+                Agregar
+              </button>
+            </form>
+
+            {collaboratorsLoadError ? (
+              <p
+                role="alert"
+                class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              >
+                No se pudo cargar la lista de colaboradores.
+              </p>
+            ) : (
+              <div class="mt-4 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+                <table class="w-full min-w-[36rem] text-left text-sm">
+                  <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Nombre
+                      </th>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Iglesia
+                      </th>
+                      <th scope="col" class="px-4 py-3 font-semibold">Alta</th>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Acción
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {collaborators.length === 0 ? (
+                      <tr>
+                        <td
+                          colspan="4"
+                          class="px-4 py-10 text-center text-muted-foreground"
+                        >
+                          No hay colaboradores registrados.
+                        </td>
+                      </tr>
+                    ) : (
+                      collaborators.map((collaborator) => (
+                        <tr class="border-b last:border-b-0 align-top">
+                          <td class="px-4 py-3 font-medium">
+                            {collaborator.name}
+                          </td>
+                          <td class="px-4 py-3 text-muted-foreground">
+                            {collaborator.church}
+                          </td>
+                          <td class="px-4 py-3 text-xs text-muted-foreground">
+                            {formatDate(collaborator.created_at)}
+                          </td>
+                          <td class="px-4 py-3">
+                            <form
+                              method="post"
+                              data-confirm="¿Eliminar este colaborador?"
+                            >
+                              <input
+                                type="hidden"
+                                name="action"
+                                value="collaborator_delete"
+                              />
+                              <input
+                                type="hidden"
+                                name="collaborator_id"
+                                value={collaborator.id}
+                              />
+                              <button
+                                type="submit"
+                                class={buttonVariants({
+                                  variant: "destructive",
+                                  size: "sm",
+                                })}
+                              >
+                                Eliminar
+                              </button>
+                            </form>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section class="mt-10">
+            <div class="flex flex-col gap-1">
+              <h2 class="text-xl font-semibold tracking-tight">
+                Trazabilidad (Auditoría)
+              </h2>
+              <p class="text-sm text-muted-foreground">
+                Últimos movimientos del sistema, del más reciente al más
+                antiguo. Solo los administradores pueden ver esta sección.
+              </p>
+            </div>
+
+            {auditLoadError ? (
+              <p
+                role="alert"
+                class="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              >
+                No se pudo cargar la trazabilidad.
+              </p>
+            ) : (
+              <div class="mt-4 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+                <table class="w-full min-w-[52rem] text-left text-sm">
+                  <thead class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th scope="col" class="px-4 py-3 font-semibold">Fecha</th>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Usuario
+                      </th>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Acción
+                      </th>
+                      <th scope="col" class="px-4 py-3 font-semibold">
+                        Detalle
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLogs.length === 0 ? (
+                      <tr>
+                        <td
+                          colspan="4"
+                          class="px-4 py-10 text-center text-muted-foreground"
+                        >
+                          Todavía no hay movimientos registrados.
+                        </td>
+                      </tr>
+                    ) : (
+                      auditLogs.map((log) => (
+                        <tr class="border-b last:border-b-0 align-top">
+                          <td class="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                            {formatDateTime(log.created_at)}
+                          </td>
+                          <td class="px-4 py-3 text-xs">
+                            {log.actor_email ?? "—"}
+                          </td>
+                          <td class="px-4 py-3">
+                            <span class="w-fit rounded-full border px-2 py-0.5 text-xs">
+                              {log.action}
+                            </span>
+                          </td>
+                          <td class="px-4 py-3 text-xs text-muted-foreground">
+                            <code class="break-all">
+                              {formatDetails(log.details)}
+                            </code>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       )
     }

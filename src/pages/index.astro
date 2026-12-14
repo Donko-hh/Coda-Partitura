@@ -3,7 +3,7 @@ import Pagination from "@/components/Pagination.astro";
 import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { getAuth } from "@/lib/auth";
+import { getAuth, isActiveProfile } from "@/lib/auth";
 import { getInstrumentTags, PAGE_SIZE, searchScores } from "@/lib/catalog";
 import { isUuid, parsePage } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
@@ -29,6 +29,27 @@ try {
   auth = await getAuth(Astro.cookies, Astro.request);
 } catch (error) {
   logSupabaseError("No se pudo comprobar la sesión", error);
+}
+
+const currentUser = auth?.user ?? null;
+const canUseFolders = Boolean(
+  currentUser && isActiveProfile(auth?.profile ?? null),
+);
+let myFolders: { id: string; name: string }[] = [];
+
+if (currentUser && auth && canUseFolders) {
+  const { data, error } = await auth.supabase
+    .from("folders")
+    .select("id,name")
+    .eq("type", "personal")
+    .eq("owner_id", currentUser.id)
+    .order("name", { ascending: true });
+
+  if (error) {
+    logSupabaseError("No se pudieron cargar las carpetas", error);
+  } else {
+    myFolders = (data ?? []) as { id: string; name: string }[];
+  }
 }
 
 try {
@@ -179,6 +200,51 @@ const inputClass =
                           Editar
                         </a>
                       )}
+                      {canUseFolders &&
+                        (myFolders.length > 0 ? (
+                          <details class="text-left">
+                            <summary class="cursor-pointer list-none text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                              + Carpeta
+                            </summary>
+                            <form
+                              action="/mis-carpetas"
+                              method="post"
+                              class="mt-2 flex items-center gap-1"
+                            >
+                              <input type="hidden" name="action" value="add" />
+                              <input
+                                type="hidden"
+                                name="score_id"
+                                value={score.score_id}
+                              />
+                              <input type="hidden" name="next" value="/" />
+                              <select
+                                name="folder_id"
+                                required
+                                aria-label="Elegir carpeta"
+                                class="h-8 max-w-40 rounded-md border border-input bg-transparent px-2 text-xs"
+                              >
+                                <option value="">Elige...</option>
+                                {myFolders.map((folder) => (
+                                  <option value={folder.id}>{folder.name}</option>
+                                ))}
+                              </select>
+                              <button
+                                type="submit"
+                                class="rounded-md border px-2 py-1 text-xs font-medium hover:bg-muted"
+                              >
+                                Guardar
+                              </button>
+                            </form>
+                          </details>
+                        ) : (
+                          <a
+                            href="/mis-carpetas"
+                            class="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                          >
+                            + Carpeta
+                          </a>
+                        ))}
                     </div>
                   </td>
                 </tr>

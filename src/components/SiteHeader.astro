@@ -56,6 +56,8 @@ const linkClass =
         aria-label="Navegación principal"
       >
         <a href="/" class={linkClass}>Catálogo</a>
+        <a href="/colaboradores" class={linkClass}>Colaboradores</a>
+        {active && <a href="/mis-carpetas" class={linkClass}>Mis carpetas</a>}
         {canUpload && <a href="/subir" class={linkClass}>Subir partitura</a>}
         {isAdmin && <a href="/admin" class={linkClass}>Panel Admin</a>}
         {

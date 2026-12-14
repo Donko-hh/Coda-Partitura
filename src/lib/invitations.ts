@@ -19,6 +19,12 @@ export type GeneratedAuthLink = {
  * desde el servidor (endpoints/páginas SSR).
  */
 export function createServiceRoleClient(): SupabaseClient {
+  if (typeof window !== "undefined") {
+    throw new Error(
+      "createServiceRoleClient() solo puede usarse en el servidor.",
+    );
+  }
+
   const runtimeEnv = (workerEnv ?? {}) as unknown as RuntimeEnv;
   const url = runtimeEnv.SUPABASE_URL?.trim().replace(/\/+$/, "");
   const serviceKey = runtimeEnv.SUPABASE_SERVICE_ROLE_KEY?.trim();

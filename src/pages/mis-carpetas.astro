@@ -1,0 +1,463 @@
+---
+import SiteHeader from "@/components/SiteHeader.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import {
+  getAuth,
+  isActiveProfile,
+  isSameOrigin,
+  safeNext,
+} from "@/lib/auth";
+import { isUuid } from "@/lib/params";
+import { logSupabaseError } from "@/lib/supabase";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+type FolderRow = {
+  id: string;
+  name: string;
+  created_at: string;
+};
+
+type FolderScoreRow = {
+  folder_id: string;
+  score_id: string;
+  position: number;
+  scores:
+    | { display_name: string | null }
+    | { display_name: string | null }[]
+    | null;
+};
+
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
+try {
+  auth = await getAuth(Astro.cookies, Astro.request);
+} catch (error) {
+  logSupabaseError("No se pudo comprobar la sesión", error);
+}
+
+if (!auth?.user) {
+  return Astro.redirect(
+    `/login?next=${encodeURIComponent("/mis-carpetas")}`,
+    303,
+  );
+}
+
+const user = auth.user;
+const authorized = Boolean(isActiveProfile(auth.profile));
+
+if (!authorized) {
+  Astro.response.status = 403;
+}
+
+const backWith = (path: string, params: Record<string, string>) => {
+  const url = new URL(path, Astro.url.origin);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  return Astro.redirect(`${url.pathname}${url.search}`, 303);
+};
+
+const rpcError = (error: { code?: string } | null): string => {
+  if (error?.code === "42501") return "No tienes permiso para esa acción.";
+  if (error?.code === "22023") return "Revisa los datos introducidos.";
+  if (error?.code === "P0002") return "La carpeta ya no existe.";
+  if (error?.code === "P0001") return "No se pudo completar la acción.";
+  return "No se pudo completar la acción.";
+};
+
+const readFolderId = (form: FormData) => {
+  const value = String(form.get("folder_id") ?? "");
+  return isUuid(value) ? value : null;
+};
+
+if (authorized && Astro.request.method === "POST") {
+  if (!isSameOrigin(Astro.request)) {
+    return backWith("/mis-carpetas", {
+      error: "Origen no permitido.",
+    });
+  }
+
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") ?? "");
+  const next = safeNext(String(form.get("next") ?? ""), "/mis-carpetas");
+
+  if (action === "create") {
+    const name = String(form.get("name") ?? "").trim();
+    if (!name) {
+      return backWith("/mis-carpetas", {
+        error: "Escribe un nombre para la carpeta.",
+      });
+    }
+
+    const { error } = await auth.supabase.rpc("create_folder", {
+      p_name: name,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo crear la carpeta", error);
+      return backWith("/mis-carpetas", { error: rpcError(error) });
+    }
+
+    return backWith("/mis-carpetas", { ok: "carpeta-creada" });
+  }
+
+  if (action === "rename") {
+    const folderId = readFolderId(form);
+    const name = String(form.get("name") ?? "").trim();
+
+    if (!folderId || !name) {
+      return backWith("/mis-carpetas", {
+        error: "Indica una carpeta y un nombre válidos.",
+      });
+    }
+
+    const { error } = await auth.supabase.rpc("rename_folder", {
+      p_folder_id: folderId,
+      p_name: name,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo renombrar la carpeta", error);
+      return backWith("/mis-carpetas", { error: rpcError(error) });
+    }
+
+    return backWith("/mis-carpetas", { ok: "carpeta-renombrada" });
+  }
+
+  if (action === "delete") {
+    const folderId = readFolderId(form);
+
+    if (!folderId) {
+      return backWith("/mis-carpetas", { error: "Carpeta no válida." });
+    }
+
+    const { error } = await auth.supabase.rpc("delete_folder", {
+      p_folder_id: folderId,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo eliminar la carpeta", error);
+      return backWith("/mis-carpetas", { error: rpcError(error) });
+    }
+
+    return backWith("/mis-carpetas", { ok: "carpeta-eliminada" });
+  }
+
+  if (action === "remove") {
+    const folderId = readFolderId(form);
+    const scoreId = String(form.get("score_id") ?? "");
+
+    if (!folderId || !isUuid(scoreId)) {
+      return backWith("/mis-carpetas", {
+        error: "Partitura o carpeta no válida.",
+      });
+    }
+
+    const { error } = await auth.supabase.rpc("remove_from_folder", {
+      p_folder_id: folderId,
+      p_score_id: scoreId,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo quitar la partitura", error);
+      return backWith("/mis-carpetas", { error: rpcError(error) });
+    }
+
+    return backWith("/mis-carpetas", { ok: "partitura-quitada" });
+  }
+
+  if (action === "add") {
+    const folderId = readFolderId(form);
+    const scoreId = String(form.get("score_id") ?? "");
+
+    if (!folderId || !isUuid(scoreId)) {
+      return backWith("/mis-carpetas", {
+        error: "Partitura o carpeta no válida.",
+      });
+    }
+
+    const { error } = await auth.supabase.rpc("add_to_folder", {
+      p_folder_id: folderId,
+      p_score_id: scoreId,
+      p_position: null,
+    });
+
+    if (error) {
+      logSupabaseError("No se pudo guardar en la carpeta", error);
+      return backWith(next, { error: rpcError(error) });
+    }
+
+    return backWith(next, { ok: "partitura-guardada" });
+  }
+
+  return backWith("/mis-carpetas", { error: "Acción no reconocida." });
+}
+
+let folders: FolderRow[] = [];
+let links: FolderScoreRow[] = [];
+let loadError = false;
+
+if (authorized) {
+  const { data: folderData, error: folderError } = await auth.supabase
+    .from("folders")
+    .select("id,name,created_at")
+    .eq("type", "personal")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true });
+
+  if (folderError) {
+    logSupabaseError("No se pudieron cargar las carpetas", folderError);
+    loadError = true;
+  } else {
+    folders = (folderData ?? []) as FolderRow[];
+  }
+
+  const folderIds = folders.map((folder) => folder.id);
+
+  if (!loadError && folderIds.length > 0) {
+    const { data: linkData, error: linkError } = await auth.supabase
+      .from("folder_scores")
+      .select("folder_id,score_id,position,scores(display_name)")
+      .in("folder_id", folderIds)
+      .order("position", { ascending: true });
+
+    if (linkError) {
+      logSupabaseError("No se pudieron cargar las partituras", linkError);
+      loadError = true;
+    } else {
+      links = (linkData ?? []) as FolderScoreRow[];
+    }
+  }
+}
+
+const scoreName = (row: FolderScoreRow) => {
+  const score = Array.isArray(row.scores) ? row.scores[0] : row.scores;
+  return score?.display_name ?? "Partitura";
+};
+
+const linksByFolder = new Map<string, FolderScoreRow[]>();
+for (const link of links) {
+  const current = linksByFolder.get(link.folder_id) ?? [];
+  current.push(link);
+  linksByFolder.set(link.folder_id, current);
+}
+
+const rawError = Astro.url.searchParams.get("error");
+const error = rawError && rawError.length <= 300 ? rawError : null;
+const ok = Astro.url.searchParams.get("ok");
+const okMessage =
+  ok === "carpeta-creada"
+    ? "Carpeta creada."
+    : ok === "carpeta-renombrada"
+      ? "Carpeta renombrada."
+      : ok === "carpeta-eliminada"
+        ? "Carpeta eliminada."
+        : ok === "partitura-quitada"
+          ? "Partitura quitada de la carpeta."
+          : ok === "partitura-guardada"
+            ? "Partitura guardada en la carpeta."
+            : null;
+
+const inputClass =
+  "flex h-9 w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+---
+
+<BaseLayout
+  title="Mis carpetas · Coda"
+  description="Organiza tus partituras en carpetas personales."
+>
+  <SiteHeader auth={auth} widthClass="max-w-5xl" />
+
+  <main id="contenido" class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Biblioteca personal
+        </p>
+        <h1 class="mt-1 text-3xl font-semibold tracking-tight">Mis carpetas</h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          Guarda y organiza partituras del catálogo. Solo tú puedes ver y
+          gestionar estas carpetas.
+        </p>
+      </div>
+      <a href="/" class={buttonVariants({ variant: "outline" })}>
+        Ver catálogo
+      </a>
+    </div>
+
+    {
+      !authorized ? (
+        <div class="mt-8 rounded-2xl border bg-card p-8 text-center shadow-sm">
+          <h2 class="text-2xl font-semibold tracking-tight">Acceso denegado</h2>
+          <p class="mt-2 text-sm text-muted-foreground">
+            Tu cuenta no está activa. Contacta al administrador.
+          </p>
+          <a href="/" class={`${buttonVariants({ variant: "outline" })} mt-6`}>
+            Volver al catálogo
+          </a>
+        </div>
+      ) : (
+        <>
+          {error && (
+            <p
+              role="alert"
+              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </p>
+          )}
+
+          {okMessage && (
+            <p
+              role="status"
+              class="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+            >
+              {okMessage}
+            </p>
+          )}
+
+          <form method="post" class="mt-6 flex flex-col gap-2 rounded-2xl border bg-card p-4 shadow-sm sm:flex-row sm:items-end">
+            <input type="hidden" name="action" value="create" />
+            <div class="flex-1 space-y-1.5">
+              <label for="new-folder" class="text-sm font-medium">
+                Nueva carpeta
+              </label>
+              <input
+                id="new-folder"
+                name="name"
+                type="text"
+                maxlength="120"
+                required
+                placeholder="Ej. Canciones para ensayar"
+                class={inputClass}
+              />
+            </div>
+            <button type="submit" class={buttonVariants({ size: "sm" })}>
+              Crear carpeta
+            </button>
+          </form>
+
+          {loadError ? (
+            <p
+              role="alert"
+              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+            >
+              No se pudieron cargar tus carpetas. Inténtalo de nuevo.
+            </p>
+          ) : folders.length === 0 ? (
+            <div class="mt-6 rounded-2xl border bg-card p-8 text-center shadow-sm">
+              <h2 class="text-lg font-semibold tracking-tight">
+                Todavía no tienes carpetas
+              </h2>
+              <p class="mt-2 text-sm text-muted-foreground">
+                Crea una carpeta y añade partituras desde el catálogo con el
+                botón «+ Carpeta».
+              </p>
+            </div>
+          ) : (
+            <div class="mt-6 grid gap-4">
+              {folders.map((folder) => {
+                const folderScores = linksByFolder.get(folder.id) ?? [];
+                return (
+                  <section class="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <h2 class="text-lg font-semibold tracking-tight">
+                        {folder.name}
+                      </h2>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <form method="post" class="flex items-center gap-2">
+                          <input type="hidden" name="action" value="rename" />
+                          <input type="hidden" name="folder_id" value={folder.id} />
+                          <input
+                            name="name"
+                            type="text"
+                            maxlength="120"
+                            required
+                            value={folder.name}
+                            aria-label={`Nuevo nombre para ${folder.name}`}
+                            class={`${inputClass} w-48`}
+                          />
+                          <button
+                            type="submit"
+                            class={buttonVariants({ variant: "outline", size: "sm" })}
+                          >
+                            Renombrar
+                          </button>
+                        </form>
+                        <form
+                          method="post"
+                          onsubmit="return confirm('¿Eliminar esta carpeta? Las partituras no se borran del catálogo.');"
+                        >
+                          <input type="hidden" name="action" value="delete" />
+                          <input type="hidden" name="folder_id" value={folder.id} />
+                          <button
+                            type="submit"
+                            class={buttonVariants({ variant: "destructive", size: "sm" })}
+                          >
+                            Eliminar
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+
+                    {folderScores.length === 0 ? (
+                      <p class="mt-4 text-sm text-muted-foreground">
+                        Esta carpeta está vacía. Usa «+ Carpeta» en el catálogo
+                        para añadir partituras.
+                      </p>
+                    ) : (
+                      <ul class="mt-4 divide-y rounded-xl border">
+                        {folderScores.map((link) => (
+                          <li class="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                            <span class="text-sm font-medium">
+                              {scoreName(link)}
+                            </span>
+                            <div class="flex flex-wrap items-center gap-2">
+                              <a
+                                href={`/api/partitura/${link.score_id}/pdf`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class={buttonVariants({ size: "sm" })}
+                              >
+                                Ver PDF
+                              </a>
+                              <form method="post">
+                                <input type="hidden" name="action" value="remove" />
+                                <input
+                                  type="hidden"
+                                  name="folder_id"
+                                  value={folder.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="score_id"
+                                  value={link.score_id}
+                                />
+                                <button
+                                  type="submit"
+                                  class={buttonVariants({
+                                    variant: "outline",
+                                    size: "sm",
+                                  })}
+                                >
+                                  Quitar
+                                </button>
+                              </form>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )
+    }
+  </main>
+</BaseLayout>

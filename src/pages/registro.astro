@@ -1,0 +1,121 @@
+---
+import SiteHeader from "@/components/SiteHeader.astro";
+import { buttonVariants } from "@/components/ui/button";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAuth, isActiveProfile, safeNext } from "@/lib/auth";
+import { logSupabaseError } from "@/lib/supabase";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const next = safeNext(Astro.url.searchParams.get("next"), "/");
+const rawError = Astro.url.searchParams.get("error");
+const error = rawError && rawError.length <= 200 ? rawError : null;
+
+let auth: Awaited<ReturnType<typeof getAuth>> | null = null;
+
+try {
+  auth = await getAuth(Astro.cookies, Astro.request);
+} catch (authError) {
+  logSupabaseError("No se pudo comprobar la sesión", authError);
+}
+
+if (auth?.user && isActiveProfile(auth.profile)) {
+  return Astro.redirect(next, 303);
+}
+
+const inputClass =
+  "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+---
+
+<BaseLayout
+  title="Crear cuenta · Coda"
+  description="Crea una cuenta para guardar partituras en tus carpetas."
+>
+  <SiteHeader auth={auth} />
+
+  <main id="contenido" class="mx-auto max-w-md px-4 py-12 sm:px-6">
+    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+        Registro
+      </p>
+      <h1 class="mt-2 text-2xl font-semibold tracking-tight">Crear cuenta</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        Regístrate para guardar partituras en tus carpetas personales. Las
+        cuentas nuevas empiezan con acceso de lectura; para subir o editar PDFs
+        necesitas que un administrador te asigne el rol de editor.
+      </p>
+
+      {
+        error && (
+          <p
+            role="alert"
+            class="mt-5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )
+      }
+
+      <form action="/api/auth/register" method="post" class="mt-6 space-y-4">
+        <input type="hidden" name="next" value={next} />
+
+        <div class="space-y-1.5">
+          <label for="email" class="text-sm font-medium">Correo</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            maxlength="254"
+            required
+            class={inputClass}
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="display_name" class="text-sm font-medium">
+            Nombre o alias <span class="text-muted-foreground">(opcional)</span>
+          </label>
+          <input
+            id="display_name"
+            name="display_name"
+            type="text"
+            autocomplete="nickname"
+            maxlength="120"
+            class={inputClass}
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="password" class="text-sm font-medium">Contraseña</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            class={inputClass}
+          />
+          <p class="text-xs text-muted-foreground">Mínimo 8 caracteres.</p>
+        </div>
+
+        <button type="submit" class={`${buttonVariants()} w-full`}>
+          Crear cuenta
+        </button>
+      </form>
+
+      <p class="mt-5 text-center text-sm text-muted-foreground">
+        ¿Ya tienes cuenta?{" "}
+        <a
+          href={`/login?next=${encodeURIComponent(next)}`}
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Inicia sesión
+        </a>
+      </p>
+    </div>
+  </main>
+</BaseLayout>
