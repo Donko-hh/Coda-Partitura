@@ -26,7 +26,7 @@ const user = auth?.user ?? null;
 const profile = auth?.profile ?? null;
 const active = Boolean(user && isActiveProfile(profile));
 const inputClass =
-  "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+  "flex h-11 w-full rounded-md border border-border bg-background px-3.5 py-2 text-base text-foreground outline-none transition-[color,border-color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 md:text-sm";
 ---
 
 <BaseLayout
@@ -36,12 +36,12 @@ const inputClass =
   <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-md px-4 py-12 sm:px-6">
-    <div class="rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8">
+    <div class="rounded-lg border border-border bg-card p-6 text-card-foreground sm:p-8">
 
       {
         active ? (
           <>
-            <h1 class="font-display text-3xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-normal tracking-[-0.02em]">
               Sesión iniciada
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -60,7 +60,7 @@ const inputClass =
           </>
         ) : user ? (
           <>
-            <h1 class="font-display text-3xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-normal tracking-[-0.02em]">
               Cuenta no activa
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -75,7 +75,7 @@ const inputClass =
           </>
         ) : (
           <>
-            <h1 class="font-display text-3xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-normal tracking-[-0.02em]">
               Iniciar sesión
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">

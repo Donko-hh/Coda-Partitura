@@ -84,17 +84,14 @@ const publishedAt = score
     )}
 
     {score ? (
-      <article class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-          Partitura
-        </p>
-        <h1 class="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+      <article class="rounded-lg border border-border bg-card p-6 text-card-foreground sm:p-8">
+        <h1 class="font-display text-3xl font-normal tracking-[-0.02em] sm:text-4xl">
           {score.display_name}
         </h1>
 
-        <dl class="mt-8 grid gap-4 border-t pt-6 sm:grid-cols-2">
+        <dl class="mt-8 grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
           <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <dt class="text-xs font-medium text-muted-foreground">
               Instrumento
             </dt>
             <dd class="mt-1 text-sm font-medium">
@@ -104,22 +101,22 @@ const publishedAt = score
             </dd>
           </div>
           <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <dt class="text-xs font-medium text-muted-foreground">
               Publicada
             </dt>
-            <dd class="mt-1 text-sm font-medium">
+            <dd class="mt-1 text-sm font-medium tabular-nums">
               <time datetime={score.created_at}>{publishedAt}</time>
             </dd>
           </div>
           <div>
-            <dt class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <dt class="text-xs font-medium text-muted-foreground">
               Estado
             </dt>
             <dd class="mt-1 text-sm font-medium">Disponible en el catálogo</dd>
           </div>
         </dl>
 
-        <div class="mt-8 rounded-xl border border-dashed bg-muted/40 px-4 py-4 text-sm text-muted-foreground">
+        <div class="mt-8 rounded-md border border-dashed border-border bg-background/60 px-4 py-4 text-sm text-muted-foreground">
           {canRead ? (
             <>
               <p>

@@ -56,12 +56,12 @@ if (authorized) {
   <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-    <div class="rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8">
+    <div class="rounded-lg border border-border bg-card p-6 text-card-foreground sm:p-8">
 
       {
         !authorized ? (
           <>
-            <h1 class="font-display text-3xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-normal tracking-[-0.02em]">
               Acceso denegado
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -73,7 +73,7 @@ if (authorized) {
           </>
         ) : (
           <>
-            <h1 class="font-display text-3xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-normal tracking-[-0.02em] sm:text-4xl">
               Subir partituras
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">

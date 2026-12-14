@@ -76,9 +76,9 @@ if (authorized && Astro.request.method === "POST") {
 }
 
 const inputClass =
-  "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm";
+  "flex h-11 w-full rounded-md border border-border bg-background px-3.5 py-2 text-base text-foreground outline-none transition-[color,border-color,box-shadow] selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 md:text-sm";
 const linkClass =
-  "block w-full break-all rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs";
+  "block w-full break-all rounded-md border border-border bg-background px-3 py-2 font-mono text-xs";
 ---
 
 <BaseLayout
@@ -88,15 +88,11 @@ const linkClass =
   <SiteHeader auth={auth} />
 
   <main id="contenido" class="mx-auto max-w-2xl px-4 py-12 sm:px-6">
-    <div class="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
-      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-        Administración
-      </p>
-
+    <div class="rounded-lg border border-border bg-card p-6 text-card-foreground sm:p-8">
       {
         !authorized ? (
           <>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-normal tracking-[-0.02em]">
               Acceso denegado
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -108,7 +104,7 @@ const linkClass =
           </>
         ) : (
           <>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-3xl font-normal tracking-[-0.02em]">
               Generar enlace
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">

@@ -1298,31 +1298,31 @@ const tabMeta: Record<AdminTab, { title: string; description: string }> = {
 };
 
 const inputClass =
-  "flex h-9 w-full min-w-[11rem] rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "flex h-9 w-full min-w-[11rem] rounded-md border border-border bg-background px-2.5 py-1 text-sm text-foreground outline-none transition-[color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30";
 const selectClass =
-  "flex h-9 w-full min-w-[10rem] rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "flex h-9 w-full min-w-[10rem] rounded-md border border-border bg-background px-2.5 py-1 text-sm text-foreground outline-none transition-[color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30";
 const tabLinkBase =
-  "flex shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors md:w-full";
+  "flex shrink-0 items-center justify-between gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors md:w-full";
 ---
 
 <BaseLayout
   title="Panel Admin · Coda"
   description="Panel de administración del catálogo de Coda."
 >
-  <div class="min-h-screen bg-slate-50">
-    <header class="border-b border-white/10 bg-[#18181b] text-slate-100">
+  <div class="min-h-screen bg-[#FAFAFA]">
+    <header class="border-b border-[#E4E4E7] bg-[#09090B] text-white">
       <div
-        class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6"
+        class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
           <a
             href="/"
-            class="text-lg font-semibold tracking-tight text-white"
+            class="font-display text-lg font-bold tracking-[-0.02em] text-white"
           >
-            Coda
+            CODA
           </a>
           <span
-            class="inline-flex items-center rounded-full bg-amber-400/15 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-amber-300 ring-1 ring-inset ring-amber-400/40"
+            class="inline-flex items-center rounded border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-white"
           >
             Admin
           </span>
@@ -1363,13 +1363,13 @@ const tabLinkBase =
     </header>
 
     <div
-      class="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-6 md:py-8"
+      class="w-full px-4 py-6 sm:px-6 md:grid md:grid-cols-[230px_minmax(0,1fr)] md:gap-6"
     >
       <aside
-        class="rounded-2xl bg-[#1e293b] p-2 text-slate-100 shadow-sm md:sticky md:top-4 md:self-start"
+        class="rounded-md border border-[#E4E4E7] bg-[#09090B] p-2.5 text-white md:sticky md:top-4 md:self-start"
       >
         <p
-          class="hidden px-3 pb-2 pt-2 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-slate-400 md:block"
+          class="hidden px-3 pb-2 pt-1.5 text-[0.65rem] font-medium uppercase tracking-[0.18em] text-[#faf8f3]/55 md:block"
         >
           Modo Admin
         </p>
@@ -1404,7 +1404,7 @@ const tabLinkBase =
               {sidebarCounts[tab] !== null && (
                 <span
                   class:list={[
-                    "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold",
+                    "rounded-full px-2 py-0.5 text-[0.65rem] font-semibold tabular-nums",
                     activeTab === tab
                       ? "bg-white/15 text-white"
                       : "bg-white/5 text-slate-400",
@@ -1421,9 +1421,9 @@ const tabLinkBase =
       <main id="contenido" class="min-w-0">
         {!authorized ? (
           <div
-            class="rounded-2xl border bg-white p-8 text-center shadow-sm"
+            class="rounded-lg border border-border bg-card p-8 text-center"
           >
-            <h1 class="text-2xl font-semibold tracking-tight">
+            <h1 class="font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B]">
               Acceso denegado
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -1443,11 +1443,11 @@ const tabLinkBase =
             >
               <div>
                 <p
-                  class="text-xs font-semibold uppercase tracking-[0.18em] text-primary"
+                  class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8]"
                 >
                   Modo Admin
                 </p>
-                <h1 class="mt-1 text-3xl font-semibold tracking-tight">
+                <h1 class="mt-1 font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B] sm:text-3xl">
                   {tabMeta[activeTab].title}
                 </h1>
                 <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -1522,26 +1522,26 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                    class="overflow-x-auto rounded-md border border-[#E4E4E7] bg-white"
                   >
-                    <table class="w-full min-w-[64rem] text-left text-sm">
+                    <table class="w-full text-left text-sm tabular-nums">
                       <thead
-                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                        class="border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[#52525B]"
                       >
                         <tr>
-                          <th scope="col" class="px-4 py-3 font-semibold">
+                          <th scope="col" class="w-[40%] min-w-[14rem] px-3 py-2.5 font-medium">
                             Nombre
                           </th>
-                          <th scope="col" class="px-4 py-3 font-semibold">
+                          <th scope="col" class="px-3 py-2.5 font-medium">
                             Instrumento
                           </th>
-                          <th scope="col" class="px-4 py-3 font-semibold">
+                          <th scope="col" class="px-3 py-2.5 font-medium">
                             Estado
                           </th>
-                          <th scope="col" class="px-4 py-3 font-semibold">
+                          <th scope="col" class="px-3 py-2.5 font-medium">
                             Subida
                           </th>
-                          <th scope="col" class="px-4 py-3 font-semibold">
+                          <th scope="col" class="px-3 py-2.5 font-medium">
                             Acciones
                           </th>
                         </tr>
@@ -1561,9 +1561,9 @@ const tabLinkBase =
                             <tr
                               data-score-row
                               data-score-id={score.score_id}
-                              class="border-b last:border-b-0 align-top"
+                              class="border-b border-[#E4E4E7] last:border-b-0 align-top"
                             >
-                              <td class="px-4 py-3">
+                              <td class="px-3 py-2.5">
                                 <input
                                   form={`update-${score.score_id}`}
                                   name="display_name"
@@ -1572,21 +1572,21 @@ const tabLinkBase =
                                   required
                                   maxlength="200"
                                   value={score.display_name}
-                                  class={inputClass}
+                                  class={`${inputClass} w-full min-w-0`}
                                   aria-label={`Nombre de ${score.display_name}`}
                                 />
-                                <p class="mt-1 text-xs text-muted-foreground">
+                                <p class="mt-1 truncate font-mono text-[11px] text-[#52525B]">
                                   {score.original_filename || "Sin archivo"} ·{" "}
                                   {formatSize(score.size_bytes)}
                                 </p>
                               </td>
-                              <td class="px-4 py-3">
+                              <td class="px-3 py-2.5">
                                 <details
                                   class="relative"
                                   data-instrument-details
                                 >
                                   <summary
-                                    class="flex h-9 w-full min-w-[11rem] cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
+                                    class="flex h-9 w-full min-w-[9rem] cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-1 text-sm text-foreground outline-none transition-[color,border-color,box-shadow] hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden"
                                     aria-label={`Instrumentos de ${score.display_name}`}
                                   >
                                     <span class="truncate" data-instrument-summary>
@@ -1602,7 +1602,7 @@ const tabLinkBase =
                                     </span>
                                   </summary>
                                   <div
-                                    class="absolute left-0 z-50 mt-2 w-72 rounded-xl border bg-white p-3 shadow-xl"
+                                    class="absolute left-0 z-50 mt-1.5 w-72 rounded-lg border border-border bg-card p-3"
                                   >
                                     {instruments.length === 0 ? (
                                       <p class="text-xs text-muted-foreground">
@@ -1645,10 +1645,10 @@ const tabLinkBase =
                                   </div>
                                 </details>
                               </td>
-                              <td class="px-4 py-3">
+                              <td class="px-3 py-2.5">
                                 <div class="flex flex-col gap-1">
                                   <span
-                                    class="w-fit rounded-full border px-2 py-0.5 text-xs"
+                                    class="w-fit rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[11px] text-[#09090B]"
                                   >
                                     {score.score_status === "published"
                                       ? "Publicada"
@@ -1656,7 +1656,7 @@ const tabLinkBase =
                                   </span>
                                   {score.deleted_at && (
                                     <span
-                                      class="w-fit rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs text-destructive"
+                                      class="w-fit rounded border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-mono text-[11px] text-destructive"
                                     >
                                       Archivada
                                     </span>
@@ -1664,14 +1664,14 @@ const tabLinkBase =
                                 </div>
                               </td>
                               <td
-                                class="px-4 py-3 text-xs text-muted-foreground"
+                                class="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-[#52525B]"
                               >
                                 <p>{formatDate(score.created_at)}</p>
-                                <p>{score.uploaded_by_name || "—"}</p>
+                                <p class="font-sans text-[11px]">{score.uploaded_by_name || "—"}</p>
                               </td>
-                              <td class="px-4 py-3">
+                              <td class="px-3 py-2.5">
                                 <div
-                                  class="flex flex-wrap items-center gap-2"
+                                  class="flex flex-wrap gap-1.5"
                                 >
                                   <form
                                     id={`update-${score.score_id}`}
@@ -1707,7 +1707,7 @@ const tabLinkBase =
                                       size: "sm",
                                     })}
                                   >
-                                    Editar / Reemplazar PDF
+                                    Editar
                                   </a>
 
                                   {score.deleted_at ? (
@@ -1783,12 +1783,12 @@ const tabLinkBase =
 
                 <div
                   data-batch-bar
-                  class="fixed inset-x-0 bottom-0 z-40 hidden border-t bg-white/95 px-4 py-3 shadow-2xl backdrop-blur supports-[backdrop-filter]:bg-white/80"
+                  class="fixed inset-x-0 bottom-0 z-40 hidden border-t border-border bg-card px-4 py-3.5"
                 >
                   <div
                     class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"
                   >
-                    <p class="text-sm font-medium">
+                    <p class="text-sm font-medium tabular-nums">
                       <span data-batch-count>0</span> fila(s) modificada(s)
                     </p>
                     <button
@@ -1807,7 +1807,7 @@ const tabLinkBase =
               <section class="mt-6 space-y-4">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto] sm:items-end"
+                  class="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-end"
                 >
                   <input
                     type="hidden"
@@ -1855,14 +1855,14 @@ const tabLinkBase =
 
                 {collectionViews.length === 0 ? (
                   <p
-                    class="rounded-2xl border bg-white px-4 py-10 text-center text-sm text-muted-foreground shadow-sm"
+                    class="rounded-lg border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground"
                   >
                     Todavía no hay colecciones. Crea la primera arriba.
                   </p>
                 ) : (
                   collectionViews.map((collection) => (
                     <article
-                      class="rounded-2xl border bg-white shadow-sm"
+                      class="rounded-lg border border-border bg-card"
                     >
                       <div
                         class="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-end lg:justify-between"
@@ -2115,11 +2115,11 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                    class="overflow-x-auto rounded-lg border border-border bg-card"
                   >
-                    <table class="w-full min-w-[48rem] text-left text-sm">
+                    <table class="w-full min-w-[48rem] text-left text-sm tabular-nums">
                       <thead
-                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
                       >
                         <tr>
                           <th scope="col" class="px-4 py-3 font-semibold">
@@ -2257,7 +2257,7 @@ const tabLinkBase =
               <section class="mt-6">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-2xl border-2 border-primary/30 bg-white p-5 shadow-md sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
+                  class="grid gap-3 rounded-lg border border-primary/40 bg-card p-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
                 >
                   <input
                     type="hidden"
@@ -2333,11 +2333,11 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="mt-4 overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                    class="mt-4 overflow-x-auto rounded-lg border border-border bg-card"
                   >
-                    <table class="w-full min-w-[56rem] text-left text-sm">
+                    <table class="w-full min-w-[56rem] text-left text-sm tabular-nums">
                       <thead
-                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
                       >
                         <tr>
                           <th scope="col" class="px-4 py-3 font-semibold">
@@ -2486,7 +2486,7 @@ const tabLinkBase =
               <section class="mt-6 space-y-4">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-[1fr_auto] sm:items-end"
+                  class="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-end"
                 >
                   <input
                     type="hidden"
@@ -2517,11 +2517,11 @@ const tabLinkBase =
                 </form>
 
                 <div
-                  class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                  class="overflow-x-auto rounded-lg border border-border bg-card"
                 >
-                  <table class="w-full min-w-[36rem] text-left text-sm">
+                  <table class="w-full min-w-[36rem] text-left text-sm tabular-nums">
                     <thead
-                      class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                      class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
                     >
                       <tr>
                         <th scope="col" class="px-4 py-3 font-semibold">
@@ -2638,11 +2638,11 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="overflow-x-auto rounded-2xl border bg-white shadow-sm"
+                    class="overflow-x-auto rounded-lg border border-border bg-card"
                   >
-                    <table class="w-full min-w-[52rem] text-left text-sm">
+                    <table class="w-full min-w-[52rem] text-left text-sm tabular-nums">
                       <thead
-                        class="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"
+                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
                       >
                         <tr>
                           <th scope="col" class="px-4 py-3 font-semibold">
@@ -2945,7 +2945,7 @@ const tabLinkBase =
 
 <style>
   tr[data-dirty="true"] {
-    background-color: rgb(255 251 235 / 0.85);
-    box-shadow: inset 3px 0 0 #f59e0b;
+    background-color: rgb(143 50 22 / 0.06);
+    box-shadow: inset 3px 0 0 #8f3216;
   }
 </style>

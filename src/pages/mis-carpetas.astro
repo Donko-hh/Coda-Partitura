@@ -262,7 +262,7 @@ const okMessage =
             : null;
 
 const inputClass =
-  "flex h-9 w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "flex h-10 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground outline-none transition-[color,border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30";
 ---
 
 <BaseLayout
@@ -272,9 +272,9 @@ const inputClass =
   <SiteHeader auth={auth} widthClass="max-w-5xl" />
 
   <main id="contenido" class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 class="font-display text-3xl font-normal tracking-[-0.02em] sm:text-4xl">
           Mis carpetas
         </h1>
         <p class="mt-2 text-sm text-muted-foreground">
@@ -282,15 +282,15 @@ const inputClass =
           gestionar estas carpetas.
         </p>
       </div>
-      <a href="/catalogo" class={`${buttonVariants({ variant: "outline" })} bg-card`}>
+      <a href="/catalogo" class={buttonVariants({ variant: "outline" })}>
         Ver catálogo
       </a>
     </div>
 
     {
       !authorized ? (
-        <div class="mt-8 rounded-xl border border-border bg-card p-8 text-center">
-          <h2 class="font-display text-2xl font-semibold tracking-tight">Acceso denegado</h2>
+        <div class="mt-8 rounded-lg border border-border bg-card p-8 text-center">
+          <h2 class="font-display text-2xl font-normal tracking-tight">Acceso denegado</h2>
           <p class="mt-2 text-sm text-muted-foreground">
             Tu cuenta no está activa. Contacta al administrador.
           </p>
@@ -303,7 +303,7 @@ const inputClass =
           {error && (
             <p
               role="alert"
-              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              class="mt-6 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             >
               {error}
             </p>
@@ -312,13 +312,13 @@ const inputClass =
           {okMessage && (
             <p
               role="status"
-              class="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+              class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
             >
               {okMessage}
             </p>
           )}
 
-          <form method="post" class="mt-6 flex flex-col gap-2 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-end">
+          <form method="post" class="mt-6 flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-end">
             <input type="hidden" name="action" value="create" />
             <div class="flex-1 space-y-1.5">
               <label for="new-folder" class="text-sm font-medium">
@@ -334,7 +334,7 @@ const inputClass =
                 class={inputClass}
               />
             </div>
-            <button type="submit" class={buttonVariants({ size: "sm" })}>
+            <button type="submit" class={buttonVariants()}>
               Crear carpeta
             </button>
           </form>
@@ -342,13 +342,13 @@ const inputClass =
           {loadError ? (
             <p
               role="alert"
-              class="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              class="mt-6 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
             >
               No se pudieron cargar tus carpetas. Inténtalo de nuevo.
             </p>
           ) : folders.length === 0 ? (
-            <div class="mt-6 rounded-xl border border-border bg-card p-8 text-center">
-              <h2 class="font-display text-xl font-semibold tracking-tight">
+            <div class="mt-6 rounded-lg border border-border bg-card p-8 text-center">
+              <h2 class="font-display text-2xl font-normal tracking-tight">
                 Todavía no tienes carpetas
               </h2>
               <p class="mt-2 text-sm text-muted-foreground">
@@ -361,9 +361,9 @@ const inputClass =
               {folders.map((folder) => {
                 const folderScores = linksByFolder.get(folder.id) ?? [];
                 return (
-                  <section class="rounded-xl border border-border bg-card p-4 sm:p-5">
+                  <section class="rounded-lg border border-border bg-card p-4 sm:p-6">
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <h2 class="font-display text-2xl font-semibold tracking-tight">
+                      <h2 class="font-display text-2xl font-normal tracking-tight">
                         {folder.name}
                       </h2>
                       <div class="flex flex-wrap items-center gap-2">

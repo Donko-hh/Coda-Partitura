@@ -12,7 +12,7 @@ const { page, prevHref, nextHref } = Astro.props;
 
 <nav
   aria-label="Paginación"
-  class="mt-10 flex items-center justify-between gap-3 border-t pt-6"
+  class="mt-8 flex items-center justify-between gap-3 border-t border-border pt-6"
 >
   {prevHref ? (
     <a href={prevHref} class={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -22,7 +22,7 @@ const { page, prevHref, nextHref } = Astro.props;
     <span aria-hidden="true"></span>
   )}
 
-  <span class="text-sm text-muted-foreground">Página {page}</span>
+  <span class="text-sm tabular-nums text-muted-foreground">Página {page}</span>
 
   {nextHref ? (
     <a href={nextHref} class={buttonVariants({ variant: "outline", size: "sm" })}>

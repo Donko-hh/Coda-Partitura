@@ -1,7 +1,6 @@
 ---
 import Pagination from "@/components/Pagination.astro";
 import SiteHeader from "@/components/SiteHeader.astro";
-import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile } from "@/lib/auth";
 import {
@@ -108,249 +107,446 @@ const collectionHref = (slug: string | null) => {
   return query ? `/catalogo?${query}` : "/catalogo";
 };
 
-const pillClass =
-  "inline-flex shrink-0 items-center rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors";
-const activePillClass =
-  "border-primary bg-primary text-primary-foreground";
-const inactivePillClass =
-  "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground";
+const tabClass =
+  "inline-flex min-h-10 shrink-0 items-center border px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150";
+const activeTabClass =
+  "border-[#111014] bg-[#111014] text-[#f4f1ea]";
+const inactiveTabClass =
+  "border-[#d8d2c5] bg-[#f4f1ea] text-[#57534e] hover:border-[#111014] hover:text-[#111014]";
 
-const inputClass =
-  "h-11 w-full rounded-md border border-input bg-card px-3.5 text-sm outline-none transition-[color,border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const underlineInputClass =
+  "h-12 w-full border-0 border-b border-[#111014] bg-transparent text-base text-[#111014] outline-none transition-colors duration-150 placeholder:text-[#57534e] focus-visible:border-[#8f3216]";
 ---
 
 <BaseLayout
   title="Catálogo · Coda"
   description="Busca y filtra partituras por repertorio e instrumento en el catálogo de Coda."
 >
-  <SiteHeader auth={auth} widthClass="max-w-6xl" sticky />
+  <SiteHeader auth={auth} sticky />
 
-  <main id="contenido" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-    <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-      Catálogo de partituras
-    </h1>
-
-    <form
-      method="get"
-      action="/catalogo"
-      role="search"
-      class="mt-6 mb-4 flex flex-col gap-2.5 sm:flex-row"
+  <main
+    id="contenido"
+    class="w-full flex-1 bg-white lg:grid lg:grid-cols-[230px_1fr]"
+  >
+    <!-- Sidebar izquierdo con filtros de Colección e Instrumento -->
+    <aside
+      aria-label="Filtros del catálogo"
+      class="border-b border-[#E4E4E7] bg-[#FAFAFA] lg:border-b-0 lg:border-r"
     >
-      {selectedCollection && (
-        <input type="hidden" name="collection" value={selectedCollection} />
-      )}
-      <div class="relative min-w-0 flex-1">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        >
-          <circle cx="11" cy="11" r="7"></circle>
-          <path d="m20 20-3.5-3.5"></path>
-        </svg>
-        <label for="catalog-search" class="sr-only">Buscar partituras</label>
-        <input
-          id="catalog-search"
-          name="q"
-          type="search"
-          value={q}
-          placeholder="Buscar por nombre..."
-          autocomplete="off"
-          enterkeyhint="search"
-          class={`${inputClass} pl-10`}
-        />
-      </div>
-
-      <label for="instrument-filter" class="sr-only">Instrumento</label>
-      <select
-        id="instrument-filter"
-        name="instrument"
-        onchange="this.form.submit()"
-        class={`${inputClass} sm:w-56`}
-      >
-        <option value="">Todos los instrumentos</option>
-        {instruments.map((instrument) => (
-          <option
-            value={instrument.id}
-            selected={instrument.id === selectedInstrumentId}
+      <div class="lg:sticky lg:top-[52px] lg:max-h-[calc(100vh-52px)] lg:overflow-y-auto lg:p-4">
+        <!-- Colecciones -->
+        <div class="border-b border-[#E4E4E7] px-4 py-3 lg:border-b-0 lg:px-0 lg:py-0">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#52525B]">
+              Colecciones
+            </h2>
+            <span class="font-mono text-[11px] text-[#52525B]">
+              {String(collections.length).padStart(2, "0")}
+            </span>
+          </div>
+          <nav
+            aria-label="Filtrar por colección"
+            class="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
           >
-            {instrument.name}
-          </option>
-        ))}
-      </select>
-
-      <noscript>
-        <button type="submit" class={buttonVariants({ variant: "outline" })}>
-          Buscar
-        </button>
-      </noscript>
-    </form>
-
-    <nav
-      aria-label="Filtrar por colección o repertorio"
-      class="mb-6 flex items-center gap-2 overflow-x-auto pb-1"
-    >
-      <span class="shrink-0 text-sm font-medium text-muted-foreground">
-        Repertorio
-      </span>
-      <a
-        href={collectionHref(null)}
-        aria-current={!selectedCollection ? "page" : undefined}
-        class:list={[
-          pillClass,
-          !selectedCollection ? activePillClass : inactivePillClass,
-        ]}
-      >
-        Todas
-      </a>
-      {collections.map((collection) => (
-        <a
-          href={collectionHref(collection.slug)}
-          aria-current={
-            selectedCollection === collection.slug ||
-            selectedCollection === collection.id
-              ? "page"
-              : undefined
-          }
-          class:list={[
-            pillClass,
-            selectedCollection === collection.slug ||
-            selectedCollection === collection.id
-              ? activePillClass
-              : inactivePillClass,
-          ]}
-        >
-          {collection.name}
-        </a>
-      ))}
-    </nav>
-
-    {loadError && (
-      <div
-        role="alert"
-        class="rounded-xl border border-destructive/30 bg-destructive/5 px-5 py-4 text-sm text-destructive"
-      >
-        No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.
-      </div>
-    )}
-
-    {!loadError && (
-      <div class="overflow-x-auto rounded-xl border border-border bg-card">
-        <table class="w-full min-w-[36rem] text-left text-sm tabular-nums">
-          <thead class="border-b border-border bg-muted/40 text-sm text-muted-foreground">
-            <tr>
-              <th scope="col" class="px-4 py-3 font-medium">Nombre</th>
-              <th scope="col" class="px-4 py-3 font-medium">Instrumentos</th>
-              <th scope="col" class="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {scores.length === 0 ? (
-              <tr>
-                <td
-                  colspan="3"
-                  class="px-4 py-10 text-center text-muted-foreground"
+            <a
+              href={collectionHref(null)}
+              aria-current={!selectedCollection ? "page" : undefined}
+              class:list={[
+                "shrink-0 truncate rounded-r px-2.5 py-1.5 text-[13px] transition-colors duration-150",
+                !selectedCollection
+                  ? "border-l-2 border-[#09090B] bg-[#F4F4F5] font-medium text-[#09090B]"
+                  : "border-l-2 border-transparent text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#09090B]",
+              ]}
+            >
+              Todas
+            </a>
+            {collections.map((collection) => {
+              const isSelected =
+                selectedCollection === collection.slug ||
+                selectedCollection === collection.id;
+              return (
+                <a
+                  href={collectionHref(collection.slug)}
+                  aria-current={isSelected ? "page" : undefined}
+                  class:list={[
+                    "shrink-0 truncate rounded-r px-2.5 py-1.5 text-[13px] transition-colors duration-150",
+                    isSelected
+                      ? "border-l-2 border-[#09090B] bg-[#F4F4F5] font-medium text-[#09090B]"
+                      : "border-l-2 border-transparent text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#09090B]",
+                  ]}
                 >
-                  {q || selectedInstrumentId || selectedCollection
-                    ? "No hay coincidencias. Prueba con otra búsqueda, instrumento o repertorio."
-                    : "Todavía no hay partituras publicadas en el catálogo."}
-                </td>
+                  {collection.name}
+                </a>
+              );
+            })}
+          </nav>
+        </div>
+
+        <!-- Instrumentos -->
+        <div class="px-4 py-3 lg:mt-6 lg:border-t lg:border-[#E4E4E7] lg:px-0 lg:pt-5 lg:pb-0">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#52525B]">
+              Instrumentos
+            </h2>
+            <span class="font-mono text-[11px] text-[#52525B]">
+              {String(instruments.length).padStart(2, "0")}
+            </span>
+          </div>
+          <nav
+            aria-label="Filtrar por instrumento"
+            class="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
+          >
+            {(() => {
+              const allParams = new URLSearchParams();
+              if (q) allParams.set("q", q);
+              if (selectedCollection) allParams.set("collection", selectedCollection);
+              const allHref = allParams.toString() ? `/catalogo?${allParams.toString()}` : "/catalogo";
+              return (
+                <a
+                  href={allHref}
+                  aria-current={!selectedInstrumentId ? "page" : undefined}
+                  class:list={[
+                    "shrink-0 truncate rounded-r px-2.5 py-1.5 text-[13px] transition-colors duration-150",
+                    !selectedInstrumentId
+                      ? "border-l-2 border-[#09090B] bg-[#F4F4F5] font-medium text-[#09090B]"
+                      : "border-l-2 border-transparent text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#09090B]",
+                  ]}
+                >
+                  Todos
+                </a>
+              );
+            })()}
+            {instruments.map((instrument) => {
+              const params = new URLSearchParams();
+              if (q) params.set("q", q);
+              if (selectedCollection) params.set("collection", selectedCollection);
+              params.set("instrument", instrument.id);
+              const href = `/catalogo?${params.toString()}`;
+              const isSelected = instrument.id === selectedInstrumentId;
+              return (
+                <a
+                  href={href}
+                  aria-current={isSelected ? "page" : undefined}
+                  class:list={[
+                    "shrink-0 truncate rounded-r px-2.5 py-1.5 text-[13px] transition-colors duration-150",
+                    isSelected
+                      ? "border-l-2 border-[#09090B] bg-[#F4F4F5] font-medium text-[#09090B]"
+                      : "border-l-2 border-transparent text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#09090B]",
+                  ]}
+                >
+                  {instrument.name}
+                </a>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Panel derecho principal -->
+    <div class="min-w-0 bg-white px-4 py-6 sm:px-8 sm:py-8">
+      <div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#E4E4E7] pb-4">
+        <h1 class="font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B] sm:text-3xl">
+          Catálogo de partituras
+        </h1>
+        {!loadError && (
+          <span class="font-mono text-xs text-[#52525B]">
+            {String(scores.length).padStart(2, "0")}{" "}
+            {scores.length === 1 ? "PARTITURA" : "PARTITURAS"} · PÁG.{" "}
+            {String(page).padStart(2, "0")}
+          </span>
+        )}
+      </div>
+
+      <!-- Buscador -->
+      <form
+        method="get"
+        action="/catalogo"
+        role="search"
+        class="mt-5"
+      >
+        {selectedCollection && (
+          <input type="hidden" name="collection" value={selectedCollection} />
+        )}
+        {selectedInstrumentId && (
+          <input type="hidden" name="instrument" value={selectedInstrumentId} />
+        )}
+        <label for="catalog-search" class="sr-only">Buscar partituras</label>
+        <div class="relative flex items-center">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            class="pointer-events-none absolute left-3.5 size-4 text-[#52525B]"
+          >
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input
+            id="catalog-search"
+            name="q"
+            type="search"
+            value={q}
+            placeholder="Buscar por título o compositor..."
+            autocomplete="off"
+            enterkeyhint="search"
+            class="h-11 w-full rounded-md border border-[#E4E4E7] bg-[#FAFAFA] pl-10 pr-24 text-sm text-[#09090B] outline-none transition-colors duration-150 placeholder:text-[#52525B] focus:border-[#09090B] focus:bg-white"
+          />
+          <div class="absolute right-2 flex items-center gap-1.5">
+            <kbd
+              aria-hidden="true"
+              class="hidden rounded border border-[#E4E4E7] bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#52525B] sm:inline-block"
+            >
+              /
+            </kbd>
+            <button
+              type="submit"
+              class="inline-flex h-7 items-center rounded bg-[#18181B] px-2.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+            >
+              Buscar
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Chips para quitar filtros activos en 1 clic -->
+      {(q || selectedCollection || selectedInstrumentId) && (
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <span class="font-mono text-[11px] uppercase text-[#52525B]">
+            Filtros:
+          </span>
+          {q && (() => {
+            const p = new URLSearchParams();
+            if (selectedCollection) p.set("collection", selectedCollection);
+            if (selectedInstrumentId) p.set("instrument", selectedInstrumentId);
+            const clearQ = p.toString() ? `/catalogo?${p.toString()}` : "/catalogo";
+            return (
+              <a
+                href={clearQ}
+                class="inline-flex items-center gap-1.5 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 text-xs text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+              >
+                <span>Búsqueda: “{q}”</span>
+                <span aria-hidden="true" class="font-mono text-[#52525B]">×</span>
+              </a>
+            );
+          })()}
+          {selectedCollection && (() => {
+            const activeCol = collections.find(
+              (c) => c.slug === selectedCollection || c.id === selectedCollection,
+            );
+            return (
+              <a
+                href={collectionHref(null)}
+                class="inline-flex items-center gap-1.5 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 text-xs text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+              >
+                <span>Colección: {activeCol?.name ?? selectedCollection}</span>
+                <span aria-hidden="true" class="font-mono text-[#52525B]">×</span>
+              </a>
+            );
+          })()}
+          {selectedInstrumentId && (() => {
+            const activeInst = instruments.find((i) => i.id === selectedInstrumentId);
+            const p = new URLSearchParams();
+            if (q) p.set("q", q);
+            if (selectedCollection) p.set("collection", selectedCollection);
+            const clearInst = p.toString() ? `/catalogo?${p.toString()}` : "/catalogo";
+            return (
+              <a
+                href={clearInst}
+                class="inline-flex items-center gap-1.5 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 text-xs text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+              >
+                <span>Instrumento: {activeInst?.name ?? "Seleccionado"}</span>
+                <span aria-hidden="true" class="font-mono text-[#52525B]">×</span>
+              </a>
+            );
+          })()}
+          <a
+            href="/catalogo"
+            class="font-mono text-[11px] font-medium text-[#1D4ED8] hover:underline"
+          >
+            Limpiar todo
+          </a>
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          class="mt-6 rounded-md border border-[#DC2626]/30 bg-[#DC2626]/5 px-4 py-3 text-sm text-[#DC2626]"
+        >
+          No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.
+        </div>
+      )}
+
+      <!-- Tabla densa y legible -->
+      {!loadError && (
+        <div class="mt-5 overflow-hidden rounded-md border border-[#E4E4E7]">
+          <table class="block w-full text-left tabular-nums sm:table">
+            <thead class="hidden border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[#52525B] sm:table-header-group">
+              <tr>
+                <th scope="col" class="w-14 px-4 py-2.5">#</th>
+                <th scope="col" class="px-4 py-2.5">Nombre</th>
+                <th scope="col" class="px-4 py-2.5">Instrumentos</th>
+                <th scope="col" class="px-4 py-2.5 text-right">
+                  <span class="sr-only">Acciones</span>
+                </th>
               </tr>
-            ) : (
-              scores.map((score) => (
-                <tr class="border-b border-border last:border-b-0">
-                  <td class="px-4 py-3.5 font-medium text-foreground">
-                    {score.display_name}
-                  </td>
-                  <td class="px-4 py-3.5 text-muted-foreground">
-                    {(score.instrument ?? "").trim() || "—"}
-                  </td>
-                  <td class="px-4 py-3.5">
-                    <div class="flex flex-wrap items-center justify-end gap-3">
-                      <a
-                        href={`/api/partitura/${score.score_id}/pdf`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class={`${buttonVariants({ size: "default" })} min-h-10 px-4`}
-                      >
-                        Ver PDF
-                      </a>
-                      {score.can_edit && (
-                        <a
-                          href={`/partitura/${score.score_id}/editar`}
-                          class="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-                        >
-                          Editar
-                        </a>
-                      )}
-                      {canUseFolders &&
-                        (myFolders.length > 0 ? (
-                          <details class="text-left">
-                            <summary class="cursor-pointer list-none text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">
-                              + Carpeta
-                            </summary>
-                            <form
-                              action="/mis-carpetas"
-                              method="post"
-                              class="mt-2 flex items-center gap-1.5"
-                            >
-                              <input type="hidden" name="action" value="add" />
-                              <input
-                                type="hidden"
-                                name="score_id"
-                                value={score.score_id}
-                              />
-                              <input
-                                type="hidden"
-                                name="next"
-                                value="/catalogo"
-                              />
-                              <select
-                                name="folder_id"
-                                required
-                                aria-label="Elegir carpeta"
-                                class="h-9 max-w-44 rounded-md border border-input bg-background px-2.5 text-sm"
-                              >
-                                <option value="">Elige...</option>
-                                {myFolders.map((folder) => (
-                                  <option value={folder.id}>{folder.name}</option>
-                                ))}
-                              </select>
-                              <button
-                                type="submit"
-                                class="h-9 rounded-md border border-border px-3 text-sm font-medium transition-colors hover:bg-muted"
-                              >
-                                Guardar
-                              </button>
-                            </form>
-                          </details>
-                        ) : (
-                          <a
-                            href="/mis-carpetas"
-                            class="text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
-                          >
-                            + Carpeta
-                          </a>
-                        ))}
-                    </div>
+            </thead>
+            <tbody class="block divide-y divide-[#E4E4E7] bg-white sm:table-row-group">
+              {scores.length === 0 ? (
+                <tr class="block sm:table-row">
+                  <td
+                    colspan="4"
+                    class="block px-4 py-12 text-center text-sm text-[#52525B] sm:table-cell"
+                  >
+                    {q || selectedInstrumentId || selectedCollection
+                      ? "No hay coincidencias. Prueba con otra búsqueda, instrumento o colección."
+                      : "Todavía no hay partituras publicadas en el catálogo."}
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    )}
+              ) : (
+                scores.map((score, index) => {
+                  const rowNumber = String(
+                    (page - 1) * PAGE_SIZE + index + 1,
+                  ).padStart(2, "0");
+                  const instrumentList = (score.instrument ?? "")
+                    .split(",")
+                    .map((item) => item.trim())
+                    .filter(Boolean);
+                  return (
+                    <tr class="block px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFA] sm:table-row sm:px-0 sm:py-0">
+                      <td class="inline-block pr-2 align-middle font-mono text-xs text-[#52525B] sm:table-cell sm:px-4 sm:py-3">
+                        {rowNumber}
+                      </td>
+                      <td class="inline align-middle font-display text-base font-medium text-[#09090B] sm:table-cell sm:px-4 sm:py-3">
+                        {score.display_name}
+                      </td>
+                      <td class="mt-2 block align-middle sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+                        {instrumentList.length > 0 ? (
+                          <div class="flex flex-wrap gap-1">
+                            {instrumentList.map((inst) => (
+                              <span class="inline-block rounded border border-[#E4E4E7] bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-[11px] text-[#52525B]">
+                                {inst}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span class="font-mono text-xs text-[#52525B]">—</span>
+                        )}
+                      </td>
+                      <td class="mt-3 block align-middle sm:mt-0 sm:table-cell sm:px-4 sm:py-3">
+                        <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                          <a
+                            href={`/api/partitura/${score.score_id}/pdf`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex min-h-11 sm:min-h-8 items-center justify-center gap-1.5 rounded bg-[#18181B] px-4 sm:px-3 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+                          >
+                            <span>Ver PDF</span>
+                            <span aria-hidden="true">↗</span>
+                          </a>
+                          {score.can_edit && (
+                            <a
+                              href={`/partitura/${score.score_id}/editar`}
+                              class="inline-flex min-h-11 sm:min-h-8 items-center rounded border border-[#E4E4E7] bg-white px-2.5 text-xs font-medium text-[#52525B] transition-colors duration-150 hover:border-[#09090B] hover:text-[#09090B]"
+                            >
+                              Editar
+                            </a>
+                          )}
+                          {canUseFolders &&
+                            (myFolders.length > 0 ? (
+                              <details class="relative text-left">
+                                <summary class="inline-flex min-h-11 sm:min-h-8 cursor-pointer list-none items-center rounded border border-[#E4E4E7] bg-white px-2.5 text-xs font-medium text-[#52525B] transition-colors duration-150 hover:border-[#09090B] hover:text-[#09090B]">
+                                  + Carpeta
+                                </summary>
+                                <form
+                                  action="/mis-carpetas"
+                                  method="post"
+                                  class="mt-2 flex items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white p-2 sm:absolute sm:right-0 sm:z-20"
+                                >
+                                  <input type="hidden" name="action" value="add" />
+                                  <input
+                                    type="hidden"
+                                    name="score_id"
+                                    value={score.score_id}
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="next"
+                                    value="/catalogo"
+                                  />
+                                  <select
+                                    name="folder_id"
+                                    required
+                                    aria-label="Elegir carpeta"
+                                    class="h-8 max-w-40 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 text-xs text-[#09090B] outline-none focus:border-[#09090B]"
+                                  >
+                                    <option value="">Elige...</option>
+                                    {myFolders.map((folder) => (
+                                      <option value={folder.id}>{folder.name}</option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="submit"
+                                    class="h-8 rounded bg-[#18181B] px-2.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+                                  >
+                                    Guardar
+                                  </button>
+                                </form>
+                              </details>
+                            ) : (
+                              <a
+                                href="/mis-carpetas"
+                                class="inline-flex min-h-11 sm:min-h-8 items-center rounded border border-[#E4E4E7] bg-white px-2.5 text-xs font-medium text-[#52525B] transition-colors duration-150 hover:border-[#09090B] hover:text-[#09090B]"
+                              >
+                                + Carpeta
+                              </a>
+                            ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-    {!loadError && scores.length > 0 && (page > 1 || hasNextPage) && (
-      <Pagination
-        page={page}
-        prevHref={page > 1 ? pageHref(page - 1) : null}
-        nextHref={hasNextPage ? pageHref(page + 1) : null}
-      />
-    )}
+      {!loadError && scores.length > 0 && (page > 1 || hasNextPage) && (
+        <div class="mt-6">
+          <Pagination
+            page={page}
+            prevHref={page > 1 ? pageHref(page - 1) : null}
+            nextHref={hasNextPage ? pageHref(page + 1) : null}
+          />
+        </div>
+      )}
+    </div>
   </main>
 </BaseLayout>
+
+<script>
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    const searchInput = document.getElementById("catalog-search") as HTMLInputElement | null;
+    if (searchInput) {
+      event.preventDefault();
+      searchInput.focus();
+    }
+  });
+</script>

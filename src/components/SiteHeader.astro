@@ -1,5 +1,4 @@
 ---
-import Logo from "@/components/Logo.astro";
 import {
   getAuth,
   isActiveProfile,
@@ -15,8 +14,7 @@ interface Props {
 
 const {
   auth: providedAuth,
-  widthClass = "max-w-6xl",
-  sticky = false,
+  sticky = true,
 } = Astro.props;
 
 let auth = providedAuth;
@@ -36,48 +34,117 @@ const active = isActiveProfile(profile);
 const canUpload =
   active && (profile?.role === "editor" || profile?.role === "admin");
 const isAdmin = active && profile?.role === "admin";
+const pathname = Astro.url.pathname;
 
-const linkClass =
-  "text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline";
+const navLinkClass = (href: string) => {
+  const isCurrent =
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return [
+    "whitespace-nowrap text-[13px] font-medium transition-colors duration-150",
+    isCurrent ? "text-[#09090B]" : "text-[#52525B] hover:text-[#09090B]",
+  ].join(" ");
+};
 ---
 
 <header
   class:list={[
-    "border-b border-border bg-background",
+    "w-full border-b border-[#E4E4E7] bg-white/95 backdrop-blur-sm",
     sticky && "sticky top-0 z-30",
   ]}
 >
-  <div class={`mx-auto ${widthClass} px-4 py-3.5 sm:px-6`}>
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <Logo />
-      <nav
-        class="flex flex-wrap items-center gap-x-5 gap-y-2"
-        aria-label="Navegación principal"
+  <div class="flex h-[52px] w-full items-center justify-between gap-4 px-4 sm:px-6">
+    <a
+      href="/"
+      class="flex shrink-0 items-center gap-2 text-[#09090B] transition-opacity duration-150 hover:opacity-80"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        class="size-5 shrink-0 text-[#09090B]"
       >
-        <a href="/catalogo" class={linkClass}>Catálogo</a>
-        <a href="/colaboradores" class={linkClass}>Colaboradores</a>
-        {active && <a href="/mis-carpetas" class={linkClass}>Mis carpetas</a>}
-        {canUpload && <a href="/subir" class={linkClass}>Subir partitura</a>}
-        {isAdmin && <a href="/admin" class={linkClass}>Panel Admin</a>}
-        {
-          signedIn ? (
-            <form action="/api/auth/logout" method="post">
-              <button type="submit" class={linkClass}>
-                Cerrar sesión
-              </button>
-            </form>
-          ) : (
-            <a href="/login" class={linkClass}>Iniciar sesión</a>
-          )
-        }
-      </nav>
-    </div>
-    {
-      Astro.slots.has("default") && (
-        <div class="mt-3">
-          <slot />
-        </div>
-      )
-    }
+        <rect
+          x="2.5"
+          y="2.5"
+          width="19"
+          height="19"
+          rx="3"
+          stroke="currentColor"
+          stroke-width="1.8"
+        />
+        <path
+          d="M14.5 7.5v7.25a2.25 2.25 0 1 1-1.5-2.12V8.9l-4 1.1v5.75a2.25 2.25 0 1 1-1.5-2.12V8.5l7-1.9Z"
+          fill="currentColor"
+        />
+      </svg>
+      <span class="font-display text-base font-bold tracking-[-0.02em] text-[#09090B]">
+        CODA
+      </span>
+      <span class="hidden rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] text-[#52525B] sm:inline-block">
+        ARCHIVO
+      </span>
+    </a>
+
+    <nav
+      class="flex items-center gap-3 overflow-x-auto sm:gap-5"
+      aria-label="Navegación principal"
+    >
+      <a href="/" class={navLinkClass("/")}>Inicio</a>
+      <a href="/catalogo" class={navLinkClass("/catalogo")}>Catálogo</a>
+      <a href="/colaboradores" class={navLinkClass("/colaboradores")}>
+        Colaboradores
+      </a>
+      {
+        active && (
+          <a href="/mis-carpetas" class={navLinkClass("/mis-carpetas")}>
+            Mis carpetas
+          </a>
+        )
+      }
+      {
+        canUpload && (
+          <a href="/subir" class={navLinkClass("/subir")}>
+            Subir
+          </a>
+        )
+      }
+      {
+        isAdmin && (
+          <a
+            href="/admin"
+            class="whitespace-nowrap rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 font-mono text-[11px] font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+          >
+            Admin
+          </a>
+        )
+      }
+      {
+        signedIn ? (
+          <form action="/api/auth/logout" method="post" class="shrink-0">
+            <button
+              type="submit"
+              class="whitespace-nowrap text-[13px] font-medium text-[#52525B] transition-colors duration-150 hover:text-[#09090B]"
+            >
+              Salir
+            </button>
+          </form>
+        ) : (
+          <a
+            href="/login"
+            class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded bg-[#18181B] px-3 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+          >
+            Iniciar sesión
+          </a>
+        )
+      }
+    </nav>
   </div>
+
+  {
+    Astro.slots.has("default") && (
+      <div class="border-t border-[#E4E4E7] bg-[#FAFAFA] px-4 py-2.5 sm:px-6">
+        <slot />
+      </div>
+    )
+  }
 </header>
