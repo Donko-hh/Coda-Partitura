@@ -80,219 +80,190 @@ const dateFormat = new Intl.DateTimeFormat("es", {
 >
   <SiteHeader auth={auth} sticky />
 
-  <main
-    id="contenido"
-    class="w-full flex-1 bg-white lg:grid lg:grid-cols-[230px_1fr]"
-  >
-    <!-- Sidebar de archivo: Colecciones e Instrumentos -->
-    <aside
-      aria-label="Índice de colecciones e instrumentos"
-      class="border-b border-[#E4E4E7] bg-[#FAFAFA] lg:border-b-0 lg:border-r"
-    >
-      <div class="lg:sticky lg:top-[52px] lg:max-h-[calc(100vh-52px)] lg:overflow-y-auto lg:p-4">
-        <div class="border-b border-[#E4E4E7] px-4 py-3 lg:border-b-0 lg:px-0 lg:py-0">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#52525B]">
-              Colecciones
-            </h2>
-            <span class="font-mono text-[11px] text-[#52525B]">
-              {String(collections.length).padStart(2, "0")}
-            </span>
-          </div>
-          {
-            collections.length === 0 ? (
-              <p class="text-xs text-[#52525B]">Sin colecciones.</p>
-            ) : (
-              <nav
-                aria-label="Colecciones"
-                class="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
-              >
-                <a
-                  href="/catalogo"
-                  class="shrink-0 rounded px-2.5 py-1.5 text-[13px] font-medium text-[#09090B] transition-colors duration-150 hover:bg-[#F4F4F5]"
-                >
-                  Todo el archivo
-                </a>
-                {collections.map((collection) => (
-                  <a
-                    href={`/catalogo?collection=${encodeURIComponent(collection.slug)}`}
-                    class="shrink-0 truncate rounded px-2.5 py-1.5 text-[13px] text-[#52525B] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#09090B]"
-                  >
-                    {collection.name}
-                  </a>
-                ))}
-              </nav>
-            )
-          }
-        </div>
+  <main id="contenido" class="w-full flex-1 bg-white">
+    <div class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <!-- Hero: propuesta directa + búsqueda -->
+      <section class="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-gradient-to-br from-[#FAFAFA] via-white to-[#F4F4F5]">
+        <div class="grid gap-8 p-6 sm:p-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <div>
+            <p class="inline-flex items-center gap-2 rounded-full border border-[#E4E4E7] bg-white px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8]">
+              <span class="size-1.5 rounded-full bg-[#1D4ED8]"></span>
+              Archivo digital · PDF
+            </p>
+            <h1 class="mt-4 max-w-2xl font-display text-3xl font-bold leading-[1.08] tracking-[-0.03em] text-[#09090B] sm:text-5xl">
+              Tu repertorio listo para el atril, desde cualquier pantalla.
+            </h1>
+            <p class="mt-4 max-w-xl text-base leading-relaxed text-[#52525B] sm:text-lg">
+              Coda es el archivo digital de partituras listo para abrir en el
+              atril desde celular, tablet o PC en ensayos y servicios.
+              Repertorio compartido, ordenado por instrumento y siempre a mano.
+            </p>
 
-        <div class="px-4 py-3 lg:mt-6 lg:border-t lg:border-[#E4E4E7] lg:px-0 lg:pt-5 lg:pb-0">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#52525B]">
-              Instrumentos
-            </h2>
-            <span class="font-mono text-[11px] text-[#52525B]">
-              {String(instruments.length).padStart(2, "0")}
-            </span>
-          </div>
-          {
-            instruments.length === 0 ? (
-              <p class="text-xs text-[#52525B]">Sin instrumentos.</p>
-            ) : (
-              <nav
-                aria-label="Instrumentos"
-                class="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0"
-              >
-                {instruments.map((instrument) => (
-                  <a
-                    href={`/catalogo?instrument=${encodeURIComponent(instrument.id)}`}
-                    class="shrink-0 truncate rounded px-2.5 py-1.5 text-[13px] text-[#52525B] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#09090B]"
-                  >
-                    {instrument.name}
-                  </a>
-                ))}
-              </nav>
-            )
-          }
-        </div>
-      </div>
-    </aside>
-
-    <!-- Panel principal derecho -->
-    <div class="min-w-0 bg-white px-4 py-6 sm:px-8 sm:py-8">
-      <!-- Bienvenida / pitch -->
-      <section class="border-b border-[#E4E4E7] pb-8">
-        <p class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8]">
-          Archivo digital · PDF
-        </p>
-        <h1 class="mt-2 max-w-2xl font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B] sm:text-4xl">
-          Archivo digital de partituras para músicos y coros
-        </h1>
-        <div class="mt-3 max-w-2xl space-y-1 text-sm leading-relaxed text-[#52525B] sm:text-base">
-          <p>
-            Consulta, filtra y abre partituras en PDF desde tu celular o tablet
-            en pleno ensayo.
-          </p>
-          <p>
-            Repertorio compartido, organizado por instrumento y listo para el
-            atril.
-          </p>
-        </div>
-
-        <div class="mt-5 flex flex-wrap items-center gap-2">
-          <a
-            href="/catalogo"
-            class="inline-flex h-9 items-center justify-center gap-1.5 rounded bg-[#18181B] px-3.5 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
-          >
-            <span>Explorar catálogo</span>
-            <span aria-hidden="true">↗</span>
-          </a>
-          {
-            hasActiveSession ? (
+            <div class="mt-7 flex flex-wrap items-center gap-3">
               <a
-                href="/mis-carpetas"
-                class="inline-flex h-9 items-center justify-center rounded border border-[#E4E4E7] bg-white px-3.5 text-[13px] font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B] hover:bg-[#FAFAFA]"
+                href="/catalogo"
+                class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#18181B] px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
               >
-                Mis carpetas
+                <span>Ver todas las partituras</span>
+                <span aria-hidden="true">→</span>
               </a>
-            ) : (
-              <a
-                href="/login"
-                class="inline-flex h-9 items-center justify-center rounded border border-[#E4E4E7] bg-white px-3.5 text-[13px] font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B] hover:bg-[#FAFAFA]"
-              >
-                Iniciar sesión
-              </a>
-            )
-          }
-        </div>
-
-        <form
-          method="get"
-          action="/catalogo"
-          role="search"
-          class="mt-6 max-w-2xl"
-        >
-          <label for="home-search" class="sr-only">
-            Buscar partituras en el catálogo
-          </label>
-          <div class="relative flex items-center">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              class="pointer-events-none absolute left-3.5 size-4 text-[#52525B]"
-            >
-              <circle cx="11" cy="11" r="7"></circle>
-              <path d="m20 20-3.5-3.5"></path>
-            </svg>
-            <input
-              id="home-search"
-              name="q"
-              type="search"
-              placeholder="Buscar partitura por título, arreglo o compositor..."
-              autocomplete="off"
-              enterkeyhint="search"
-              class="h-10 w-full rounded-md border border-[#E4E4E7] bg-[#FAFAFA] pl-10 pr-24 text-sm text-[#09090B] outline-none transition-colors duration-150 placeholder:text-[#52525B] focus:border-[#09090B] focus:bg-white"
-            />
-            <div class="absolute right-2 flex items-center gap-1.5">
-              <kbd
-                aria-hidden="true"
-                class="hidden rounded border border-[#E4E4E7] bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#52525B] sm:inline-block"
-              >
-                /
-              </kbd>
-              <button
-                type="submit"
-                class="inline-flex h-7 items-center rounded bg-[#18181B] px-2.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
-              >
-                Buscar
-              </button>
+              {
+                hasActiveSession ? (
+                  <a
+                    href="/mis-carpetas"
+                    class="inline-flex h-11 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white px-4 text-sm font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B] hover:bg-[#FAFAFA]"
+                  >
+                    Mis carpetas
+                  </a>
+                ) : (
+                  <a
+                    href="/login"
+                    class="inline-flex h-11 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white px-4 text-sm font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B] hover:bg-[#FAFAFA]"
+                  >
+                    Iniciar sesión
+                  </a>
+                )
+              }
             </div>
+
+            <dl class="mt-8 flex flex-wrap gap-x-8 gap-y-3">
+              <div>
+                <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-[#52525B]">
+                  Instrumentos
+                </dt>
+                <dd class="mt-0.5 font-display text-2xl font-bold tabular-nums text-[#09090B]">
+                  {String(instruments.length).padStart(2, "0")}
+                </dd>
+              </div>
+              <div>
+                <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-[#52525B]">
+                  Colecciones
+                </dt>
+                <dd class="mt-0.5 font-display text-2xl font-bold tabular-nums text-[#09090B]">
+                  {String(collections.length).padStart(2, "0")}
+                </dd>
+              </div>
+              <div>
+                <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-[#52525B]">
+                  Novedades
+                </dt>
+                <dd class="mt-0.5 font-display text-2xl font-bold tabular-nums text-[#09090B]">
+                  {String(recentScores.length).padStart(2, "0")}
+                </dd>
+              </div>
+            </dl>
           </div>
-        </form>
+
+          <div class="rounded-xl border border-[#E4E4E7] bg-white p-5 shadow-sm sm:p-6">
+            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#52525B]">
+              Buscador rápido
+            </p>
+            <form
+              method="get"
+              action="/catalogo"
+              role="search"
+              class="mt-3"
+            >
+              <label for="home-search" class="sr-only">
+                Buscar partituras en el catálogo
+              </label>
+              <div class="relative flex items-center">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  class="pointer-events-none absolute left-3.5 size-4 text-[#52525B]"
+                >
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-3.5-3.5"></path>
+                </svg>
+                <input
+                  id="home-search"
+                  name="q"
+                  type="search"
+                  placeholder="Título, arreglo o compositor..."
+                  autocomplete="off"
+                  enterkeyhint="search"
+                  class="h-11 w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] pl-10 pr-24 text-sm text-[#09090B] outline-none transition-colors duration-150 placeholder:text-[#52525B] focus:border-[#09090B] focus:bg-white"
+                />
+                <div class="absolute right-2 flex items-center gap-1.5">
+                  <kbd
+                    aria-hidden="true"
+                    class="hidden rounded border border-[#E4E4E7] bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#52525B] sm:inline-block"
+                  >
+                    /
+                  </kbd>
+                  <button
+                    type="submit"
+                    class="inline-flex h-8 items-center rounded-md bg-[#18181B] px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+                  >
+                    Buscar
+                  </button>
+                </div>
+              </div>
+            </form>
+            <p class="mt-3 text-xs leading-relaxed text-[#52525B]">
+              Escribe y pulsa Enter para ver coincidencias en el catálogo.
+            </p>
+          </div>
+        </div>
       </section>
 
       <!-- Tira compacta de colecciones -->
-      <section class="mt-6">
-        <div class="mb-2.5 flex items-center justify-between">
-          <h2 class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#52525B]">
-            Carpetas y colecciones
-          </h2>
+      <section class="mt-10">
+        <div class="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-bold tracking-[-0.015em] text-[#09090B]">
+              Colecciones
+            </h2>
+            <p class="mt-1 text-sm text-[#52525B]">
+              Carpetas del archivo para entrar directo.
+            </p>
+          </div>
           <a
             href="/catalogo"
-            class="font-mono text-[11px] font-medium text-[#1D4ED8] transition-colors duration-150 hover:underline"
+            class="whitespace-nowrap font-mono text-xs font-medium text-[#1D4ED8] transition-colors duration-150 hover:underline"
           >
             Ver todo ↗
           </a>
         </div>
         {
           collections.length === 0 ? (
-            <p class="text-xs text-[#52525B]">
+            <p class="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-5 text-sm text-[#52525B]">
               No hay colecciones creadas todavía.
             </p>
           ) : (
             <nav
               aria-label="Colecciones del archivo"
-              class="flex gap-2 overflow-x-auto pb-1"
+              class="flex gap-3 overflow-x-auto pb-2"
             >
               {collections.map((collection) => (
                 <a
                   href={`/catalogo?collection=${encodeURIComponent(collection.slug)}`}
-                  class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-1.5 text-[13px] font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B] hover:bg-white"
+                  class="group flex min-w-[11rem] shrink-0 flex-col gap-3 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4 transition-colors duration-150 hover:border-[#09090B] hover:bg-white"
                 >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    class="size-3.5 shrink-0 text-[#52525B]"
-                  >
-                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
-                  </svg>
-                  <span class="whitespace-nowrap">{collection.name}</span>
+                  <span class="flex size-9 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#52525B] transition-colors group-hover:text-[#09090B]">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      class="size-4"
+                    >
+                      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+                    </svg>
+                  </span>
+                  <span class="flex-1">
+                    <span class="block truncate font-display text-sm font-semibold text-[#09090B]">
+                      {collection.name}
+                    </span>
+                    <span class="mt-0.5 block font-mono text-[11px] text-[#52525B]">
+                      Abrir colección →
+                    </span>
+                  </span>
                 </a>
               ))}
             </nav>
@@ -301,11 +272,16 @@ const dateFormat = new Intl.DateTimeFormat("es", {
       </section>
 
       <!-- Partituras recientes -->
-      <section class="mt-8">
-        <div class="mb-3 flex items-center justify-between gap-3">
-          <h2 class="font-display text-lg font-bold tracking-[-0.015em] text-[#09090B]">
-            Partituras recientes
-          </h2>
+      <section class="mt-12">
+        <div class="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-bold tracking-[-0.015em] text-[#09090B]">
+              Partituras recientes
+            </h2>
+            <p class="mt-1 text-sm text-[#52525B]">
+              Las últimas publicaciones listas para abrir.
+            </p>
+          </div>
           <a
             href="/catalogo"
             class="whitespace-nowrap font-mono text-xs font-medium text-[#1D4ED8] transition-colors duration-150 hover:underline"
@@ -316,43 +292,46 @@ const dateFormat = new Intl.DateTimeFormat("es", {
 
         {
           recentScores.length === 0 ? (
-            <p class="rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-6 text-sm text-[#52525B]">
+            <p class="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-8 text-center text-sm text-[#52525B]">
               Todavía no hay partituras publicadas. Explora el catálogo para ver
               el repertorio disponible.
             </p>
           ) : (
-            <ul class="divide-y divide-[#E4E4E7] overflow-hidden rounded-md border border-[#E4E4E7] bg-white">
+            <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {recentScores.map((score) => (
-                <li class="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                  <div class="min-w-0">
-                    <h3 class="truncate font-display text-base font-medium text-[#09090B]">
+                <li class="flex flex-col rounded-xl border border-[#E4E4E7] bg-white p-5 transition-colors duration-150 hover:border-[#D4D4D8]">
+                  <div class="flex items-start justify-between gap-3">
+                    <h3 class="min-w-0 font-display text-base font-semibold leading-snug text-[#09090B]">
                       {score.display_name}
                     </h3>
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      {score.instruments.length > 0 ? (
-                        score.instruments.map((instrument) => (
-                          <span class="inline-block rounded border border-[#E4E4E7] bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-[11px] text-[#52525B]">
-                            {instrument}
-                          </span>
-                        ))
-                      ) : (
-                        <span class="font-mono text-[11px] text-[#52525B]">
-                          Sin instrumento asignado
-                        </span>
-                      )}
-                      <span class="font-mono text-[11px] text-[#52525B]">
-                        ·{" "}
-                        <time datetime={score.created_at}>
-                          {dateFormat.format(new Date(score.created_at))}
-                        </time>
-                      </span>
-                    </div>
+                    <time
+                      datetime={score.created_at}
+                      class="shrink-0 font-mono text-[11px] text-[#52525B]"
+                    >
+                      {dateFormat.format(new Date(score.created_at))}
+                    </time>
                   </div>
+
+                  <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                    {score.instruments.length > 0 ? (
+                      score.instruments.map((instrument) => (
+                        <span class="inline-block rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[11px] text-[#52525B]">
+                          {instrument}
+                        </span>
+                      ))
+                    ) : (
+                      <span class="font-mono text-[11px] text-[#52525B]">
+                        Sin instrumento asignado
+                      </span>
+                    )}
+                  </div>
+
+                  <div class="mt-5 flex-1"></div>
                   <a
                     href={`/api/partitura/${score.id}/pdf`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start rounded bg-[#18181B] px-3 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#27272A] sm:self-auto"
+                    class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#18181B] px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#27272A] sm:w-auto sm:self-start"
                   >
                     <span>Ver PDF</span>
                     <span aria-hidden="true">↗</span>
@@ -364,47 +343,59 @@ const dateFormat = new Intl.DateTimeFormat("es", {
         }
       </section>
 
-      <!-- Colaboradores -->
-      <section class="mt-10 border-t border-[#E4E4E7] pt-8">
-        <div class="mb-3 flex items-center justify-between gap-3">
-          <h2 class="font-display text-lg font-bold tracking-[-0.015em] text-[#09090B]">
-            Colaboradores
-          </h2>
-          <a
-            href="/colaboradores"
-            class="whitespace-nowrap font-mono text-xs font-medium text-[#1D4ED8] transition-colors duration-150 hover:underline"
-          >
-            Ver colaboradores →
-          </a>
-        </div>
-
-        {
-          collaborators.length === 0 ? (
-            <p class="rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-6 text-sm text-[#52525B]">
-              Aún no hay colaboradores publicados.
+      <!-- Quiénes somos / Colaboradores -->
+      <section class="mt-14 border-t border-[#E4E4E7] pt-10">
+        <div class="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
+          <div>
+            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8]">
+              Quiénes somos
             </p>
-          ) : (
-            <ul class="grid gap-3 sm:grid-cols-2">
-              {collaborators.map((collaborator) => (
-                <li class="rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <p class="font-display text-sm font-medium text-[#09090B]">
-                      {collaborator.name}
-                    </p>
-                    <span class="rounded-full border border-[#E4E4E7] bg-white px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.04em] text-[#52525B]">
-                      {collaborator.church}
-                    </span>
-                  </div>
-                  {collaborator.comment && (
-                    <p class="mt-1.5 text-sm leading-relaxed text-[#52525B]">
-                      {collaborator.comment}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )
-        }
+            <h2 class="mt-2 font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B] sm:text-3xl">
+              Un archivo que crece en comunidad
+            </h2>
+            <p class="mt-3 max-w-md text-sm leading-relaxed text-[#52525B] sm:text-base">
+              Coda es un proyecto colaborativo que reúne partituras para
+              ensayos y servicios, compartidas por músicos y congregaciones.
+              Cada aporte ayuda a que el repertorio esté disponible cuando se
+              necesita.
+            </p>
+            <a
+              href="/colaboradores"
+              class="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-white px-4 text-sm font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B] hover:bg-[#FAFAFA]"
+            >
+              Conocer a los colaboradores
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+
+          {
+            collaborators.length === 0 ? (
+              <p class="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-8 text-center text-sm text-[#52525B]">
+                Aún no hay colaboradores publicados.
+              </p>
+            ) : (
+              <ul class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {collaborators.map((collaborator) => (
+                  <li class="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="font-display text-sm font-semibold text-[#09090B]">
+                        {collaborator.name}
+                      </p>
+                      <span class="rounded-full border border-[#E4E4E7] bg-white px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.04em] text-[#52525B]">
+                        {collaborator.church}
+                      </span>
+                    </div>
+                    {collaborator.comment && (
+                      <p class="mt-2 text-sm leading-relaxed text-[#52525B]">
+                        {collaborator.comment}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </div>
       </section>
     </div>
   </main>
