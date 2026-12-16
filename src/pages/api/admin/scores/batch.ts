@@ -28,7 +28,17 @@ export const POST: APIRoute = async ({
     return backWith({ error: "Origen no permitido." });
   }
 
-  const { user, profile } = await getAuth(cookies, request, locals);
+  let user: Awaited<ReturnType<typeof getAuth>>["user"] = null;
+  let profile: Awaited<ReturnType<typeof getAuth>>["profile"] = null;
+
+  try {
+    const auth = await getAuth(cookies, request, locals);
+    user = auth.user;
+    profile = auth.profile;
+  } catch (error) {
+    logSupabaseError("No se pudo comprobar la sesión en el lote", error);
+    return backWith({ error: "No se pudo validar la sesión." });
+  }
 
   if (!user) {
     return redirect(
@@ -41,8 +51,13 @@ export const POST: APIRoute = async ({
     return new Response("No autorizado.", { status: 403 });
   }
 
-  const form = await request.formData();
-  const rawPayload = String(form.get("payload") ?? "");
+  let rawPayload = "";
+  try {
+    const form = await request.formData();
+    rawPayload = String(form.get("payload") ?? "");
+  } catch {
+    return backWith({ error: "Datos de lote no válidos." });
+  }
 
   let parsed: unknown;
   try {
@@ -116,42 +131,63 @@ export const POST: APIRoute = async ({
   const service = createServiceRoleClient();
   const scoreIds = updates.map((update) => update.scoreId);
 
+  const failSupabase = (context: string, error: unknown, prefix: string) => {
+    logSupabaseError(context, error);
+    return backWith({ error: prefix });
+  };
+
   const { data: currentScores, error: lookupError } = await service
     .from("scores")
-    .select("id,song_id")
+    .select("id,song_id,display_name")
     .in("id", scoreIds);
 
   if (lookupError) {
-    logSupabaseError(
+    return failSupabase(
       "No se pudieron consultar las partituras del lote",
       lookupError,
+      "No se pudieron actualizar las partituras",
     );
-    return backWith({ error: "No se pudieron actualizar las partituras." });
   }
 
-  const songIdByScoreId = new Map<string, string>(
-    (currentScores ?? []).map((row: { id: string; song_id: string }) => [
+  const currentById = new Map<
+    string,
+    { song_id: string; display_name: string }
+  >(
+    (
+      currentScores as
+        | { id: string; song_id: string; display_name: string }[]
+        | null
+    )?.map((row) => [
       row.id,
-      row.song_id,
-    ]),
+      { song_id: row.song_id, display_name: row.display_name },
+    ]) ?? [],
   );
 
-  if (scoreIds.some((scoreId) => !songIdByScoreId.has(scoreId))) {
+  if (scoreIds.some((scoreId) => !currentById.has(scoreId))) {
     return backWith({ error: "Alguna partitura del lote ya no existe." });
   }
 
-  const { error: nameError } = await service.from("scores").upsert(
-    updates.map((update) => ({
-      id: update.scoreId,
-      song_id: songIdByScoreId.get(update.scoreId)!,
-      display_name: update.displayName,
-    })),
-    { onConflict: "id" },
+  const nameUpdates = updates.filter(
+    (update) =>
+      update.displayName !== currentById.get(update.scoreId)?.display_name,
   );
 
-  if (nameError) {
-    logSupabaseError("No se pudieron actualizar los nombres en lote", nameError);
-    return backWith({ error: "No se pudieron actualizar las partituras." });
+  const nameResults = await Promise.all(
+    nameUpdates.map((update) =>
+      service
+        .from("scores")
+        .update({ display_name: update.displayName })
+        .eq("id", update.scoreId),
+    ),
+  );
+
+  const failedName = nameResults.find((result) => result.error);
+  if (failedName?.error) {
+    return failSupabase(
+      "No se pudieron actualizar los nombres en lote",
+      failedName.error,
+      "No se pudieron actualizar las partituras",
+    );
   }
 
   const { error: deleteError } = await service
@@ -160,31 +196,36 @@ export const POST: APIRoute = async ({
     .in("score_id", scoreIds);
 
   if (deleteError) {
-    logSupabaseError(
+    return failSupabase(
       "No se pudieron reemplazar los instrumentos en lote",
       deleteError,
+      "No se pudieron actualizar las partituras",
     );
-    return backWith({ error: "No se pudieron actualizar las partituras." });
   }
 
-  const tagRows = updates.flatMap((update) =>
-    update.tagIds.map((tagId) => ({
-      score_id: update.scoreId,
-      tag_id: tagId,
-    })),
-  );
+  const uniqueTagRows: { score_id: string; tag_id: string }[] = [];
+  const seenTagPairs = new Set<string>();
 
-  if (tagRows.length > 0) {
+  for (const update of updates) {
+    for (const tagId of update.tagIds) {
+      const pairKey = `${update.scoreId}:${tagId}`;
+      if (seenTagPairs.has(pairKey)) continue;
+      seenTagPairs.add(pairKey);
+      uniqueTagRows.push({ score_id: update.scoreId, tag_id: tagId });
+    }
+  }
+
+  if (uniqueTagRows.length > 0) {
     const { error: insertError } = await service
       .from("score_tags")
-      .insert(tagRows);
+      .insert(uniqueTagRows);
 
     if (insertError) {
-      logSupabaseError(
+      return failSupabase(
         "No se pudieron asignar los instrumentos en lote",
         insertError,
+        "No se pudieron actualizar las partituras",
       );
-      return backWith({ error: "No se pudieron actualizar las partituras." });
     }
   }
 

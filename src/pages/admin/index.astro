@@ -1299,9 +1299,9 @@ const tabMeta: Record<AdminTab, { title: string; description: string }> = {
 };
 
 const inputClass =
-  "flex h-9 w-full min-w-[11rem] rounded-md border border-border bg-background px-2.5 py-1 text-sm text-foreground outline-none transition-[color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30";
+  "flex h-9 w-full min-w-[11rem] rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1 text-sm text-[#111113] outline-none transition-[color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 dark:border-[#2E2E35] dark:bg-[#0B0B0D] dark:text-[#F4F4F6]";
 const selectClass =
-  "flex h-9 w-full min-w-[10rem] rounded-md border border-border bg-background px-2.5 py-1 text-sm text-foreground outline-none transition-[color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30";
+  "flex h-9 w-full min-w-[10rem] rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1 text-sm text-[#111113] outline-none transition-[color,border-color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 dark:border-[#2E2E35] dark:bg-[#0B0B0D] dark:text-[#F4F4F6]";
 const tabLinkBase =
   "flex shrink-0 items-center justify-between gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors md:w-full";
 ---
@@ -1316,7 +1316,7 @@ const tabLinkBase =
     class="w-full flex-1 px-4 py-6 sm:px-6 md:grid md:grid-cols-[230px_minmax(0,1fr)] md:gap-6"
   >
     <aside
-      class="rounded-md border border-[#E4E4E7] bg-[#09090B] p-2.5 text-white md:sticky md:top-[76px] md:self-start"
+      class="rounded-md border border-[#E4E4E7] bg-[#09090B] p-2.5 text-white dark:border-[#242429] dark:bg-[#141417] md:sticky md:top-[76px] md:self-start"
     >
         <p
           class="hidden px-3 pb-2 pt-1.5 text-[0.65rem] font-medium uppercase tracking-[0.18em] text-[#faf8f3]/55 md:block"
@@ -1371,9 +1371,9 @@ const tabLinkBase =
       <main id="contenido" class="min-w-0">
         {!authorized ? (
           <div
-            class="rounded-lg border border-border bg-card p-8 text-center"
+            class="rounded-lg border border-border bg-card p-8 text-center dark:border-[#242429] dark:bg-[#141417]"
           >
-            <h1 class="font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B]">
+            <h1 class="font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B] dark:text-[#F4F4F6]">
               Acceso denegado
             </h1>
             <p class="mt-2 text-sm text-muted-foreground">
@@ -1393,11 +1393,11 @@ const tabLinkBase =
             >
               <div>
                 <p
-                  class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8]"
+                  class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8] dark:text-[#60A5FA]"
                 >
                   Modo Admin
                 </p>
-                <h1 class="mt-1 font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B] sm:text-3xl">
+                <h1 class="mt-1 font-display text-2xl font-bold tracking-[-0.02em] text-[#09090B] dark:text-[#F4F4F6] sm:text-3xl">
                   {tabMeta[activeTab].title}
                 </h1>
                 <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -1430,7 +1430,7 @@ const tabLinkBase =
             {okMessage && (
               <p
                 role="status"
-                class="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+                class="mt-6 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm dark:text-[#F4F4F6]"
               >
                 {okMessage}
               </p>
@@ -1472,11 +1472,11 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="overflow-x-auto rounded-md border border-[#E4E4E7] bg-white"
+                    class="overflow-x-auto rounded-md border border-[#E4E4E7] bg-white dark:border-[#242429] dark:bg-[#141417]"
                   >
                     <table class="w-full text-left text-sm tabular-nums">
                       <thead
-                        class="border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[#52525B]"
+                        class="border-b border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[#52525B] dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#A1A1AA]"
                       >
                         <tr>
                           <th scope="col" class="w-[40%] min-w-[14rem] px-3 py-2.5 font-medium">
@@ -1511,7 +1511,7 @@ const tabLinkBase =
                             <tr
                               data-score-row
                               data-score-id={score.score_id}
-                              class="border-b border-[#E4E4E7] last:border-b-0 align-top"
+                              class="border-b border-[#E4E4E7] last:border-b-0 align-top dark:border-[#242429]"
                             >
                               <td class="px-3 py-2.5">
                                 <input
@@ -1525,7 +1525,7 @@ const tabLinkBase =
                                   class={`${inputClass} w-full min-w-0`}
                                   aria-label={`Nombre de ${score.display_name}`}
                                 />
-                                <p class="mt-1 truncate font-mono text-[11px] text-[#52525B]">
+                                <p class="mt-1 truncate font-mono text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
                                   {score.original_filename || "Sin archivo"} ·{" "}
                                   {formatSize(score.size_bytes)}
                                 </p>
@@ -1536,7 +1536,7 @@ const tabLinkBase =
                                   data-instrument-details
                                 >
                                   <summary
-                                    class="flex h-9 w-full min-w-[9rem] cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-1 text-sm text-foreground outline-none transition-[color,border-color,box-shadow] hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden"
+                                    class="flex h-9 w-full min-w-[9rem] cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1 text-sm text-[#111113] outline-none transition-[color,border-color,box-shadow] hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 dark:border-[#2E2E35] dark:bg-[#0B0B0D] dark:text-[#F4F4F6] [&::-webkit-details-marker]:hidden"
                                     aria-label={`Instrumentos de ${score.display_name}`}
                                   >
                                     <span class="truncate" data-instrument-summary>
@@ -1552,7 +1552,7 @@ const tabLinkBase =
                                     </span>
                                   </summary>
                                   <div
-                                    class="absolute left-0 z-50 mt-1.5 w-72 rounded-lg border border-border bg-card p-3"
+                                    class="absolute left-0 z-50 mt-1.5 w-72 rounded-lg border border-border bg-card p-3 dark:border-[#242429] dark:bg-[#141417]"
                                   >
                                     {instruments.length === 0 ? (
                                       <p class="text-xs text-muted-foreground">
@@ -1598,7 +1598,7 @@ const tabLinkBase =
                               <td class="px-3 py-2.5">
                                 <div class="flex flex-col gap-1">
                                   <span
-                                    class="w-fit rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[11px] text-[#09090B]"
+                                    class="w-fit rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[11px] text-[#09090B] dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#F4F4F6]"
                                   >
                                     {score.score_status === "published"
                                       ? "Publicada"
@@ -1614,7 +1614,7 @@ const tabLinkBase =
                                 </div>
                               </td>
                               <td
-                                class="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-[#52525B]"
+                                class="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-[#52525B] dark:text-[#A1A1AA]"
                               >
                                 <p>{formatDate(score.created_at)}</p>
                                 <p class="font-sans text-[11px]">{score.uploaded_by_name || "—"}</p>
@@ -1733,7 +1733,7 @@ const tabLinkBase =
 
                 <div
                   data-batch-bar
-                  class="fixed inset-x-0 bottom-0 z-40 hidden border-t border-border bg-card px-4 py-3.5"
+                  class="fixed inset-x-0 bottom-0 z-40 hidden border-t border-border bg-card px-4 py-3.5 dark:border-[#242429] dark:bg-[#141417]"
                 >
                   <div
                     class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"
@@ -1757,7 +1757,7 @@ const tabLinkBase =
               <section class="mt-6 space-y-4">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-end"
+                  class="grid gap-3 rounded-lg border border-border bg-card p-4 dark:border-[#242429] dark:bg-[#141417] sm:grid-cols-[1fr_auto] sm:items-end"
                 >
                   <input
                     type="hidden"
@@ -1805,17 +1805,17 @@ const tabLinkBase =
 
                 {collectionViews.length === 0 ? (
                   <p
-                    class="rounded-lg border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground dark:border-[#242429] dark:bg-[#141417] dark:text-[#A1A1AA]"
                   >
                     Todavía no hay colecciones. Crea la primera arriba.
                   </p>
                 ) : (
                   collectionViews.map((collection) => (
                     <article
-                      class="rounded-lg border border-border bg-card"
+                      class="rounded-lg border border-border bg-card dark:border-[#242429] dark:bg-[#141417]"
                     >
                       <div
-                        class="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-end lg:justify-between"
+                        class="flex flex-col gap-3 border-b p-4 dark:border-[#242429] lg:flex-row lg:items-end lg:justify-between"
                       >
                         <form
                           method="post"
@@ -1901,7 +1901,7 @@ const tabLinkBase =
                       <form
                         method="post"
                         enctype="multipart/form-data"
-                        class="border-b bg-muted/20 p-4"
+                        class="border-b bg-muted/20 p-4 dark:border-[#242429] dark:bg-[#1C1C21]"
                       >
                         <input
                           type="hidden"
@@ -1933,7 +1933,7 @@ const tabLinkBase =
                               type="file"
                               accept="application/pdf,.pdf"
                               multiple
-                              class="block w-full cursor-pointer rounded-md border bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+                              class="block w-full cursor-pointer rounded-md border border-[#E4E4E7] bg-white px-3 py-2 text-sm text-[#111113] file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium dark:border-[#2E2E35] dark:bg-[#0B0B0D] dark:text-[#F4F4F6]"
                             />
                             <p class="text-xs text-muted-foreground">
                               Se agregan al catálogo general y quedan vinculados
@@ -1963,7 +1963,7 @@ const tabLinkBase =
                                   data-instrument-name={instrument.name}
                                   class="peer sr-only"
                                 />
-                                <span class="inline-flex items-center rounded-full border border-input bg-white px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+                                <span class="inline-flex items-center rounded-full border border-input bg-white px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50 dark:border-[#2E2E35] dark:bg-[#1C1C21] dark:text-[#A1A1AA]">
                                   {instrument.name}
                                 </span>
                               </label>
@@ -2013,11 +2013,11 @@ const tabLinkBase =
                                 placeholder="Filtrar partituras..."
                                 aria-label={`Filtrar partituras de ${collection.name}`}
                                 data-score-filter={`collection-scores-${collection.id}`}
-                                class="flex h-9 w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                class="flex h-9 w-full rounded-md border border-[#E4E4E7] bg-white px-2 py-1 text-sm text-[#111113] shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-[#2E2E35] dark:bg-[#0B0B0D] dark:text-[#F4F4F6]"
                               />
                               <div
                                 id={`collection-scores-${collection.id}`}
-                                class="grid max-h-72 gap-1 overflow-y-auto rounded-xl border p-3 sm:grid-cols-2"
+                                class="grid max-h-72 gap-1 overflow-y-auto rounded-xl border p-3 dark:border-[#242429] dark:bg-[#141417] sm:grid-cols-2"
                               >
                                 {scores.map((score) => (
                                   <label
@@ -2065,11 +2065,11 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="overflow-x-auto rounded-lg border border-border bg-card"
+                    class="overflow-x-auto rounded-lg border border-border bg-card dark:border-[#242429] dark:bg-[#141417]"
                   >
                     <table class="w-full min-w-[48rem] text-left text-sm tabular-nums">
                       <thead
-                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
+                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#A1A1AA]"
                       >
                         <tr>
                           <th scope="col" class="px-4 py-3 font-semibold">
@@ -2104,7 +2104,7 @@ const tabLinkBase =
                           </tr>
                         ) : (
                           users.map((user) => (
-                            <tr class="border-b last:border-b-0 align-top">
+                            <tr class="border-b last:border-b-0 align-top dark:border-[#242429]">
                               <td class="px-4 py-3 font-medium">
                                 {user.email ?? "—"}
                               </td>
@@ -2113,7 +2113,7 @@ const tabLinkBase =
                               </td>
                               <td class="px-4 py-3">
                                 <span
-                                  class="w-fit rounded-full border px-2 py-0.5 text-xs"
+                                  class="w-fit rounded-full border px-2 py-0.5 text-xs dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#F4F4F6]"
                                 >
                                   {roleLabel(user.role)}
                                 </span>
@@ -2121,9 +2121,9 @@ const tabLinkBase =
                               <td class="px-4 py-3">
                                 <span
                                   class:list={[
-                                    "w-fit rounded-full border px-2 py-0.5 text-xs",
+                                    "w-fit rounded-full border px-2 py-0.5 text-xs dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#F4F4F6]",
                                     user.status !== "active" &&
-                                      "border-destructive/30 bg-destructive/10 text-destructive",
+                                      "border-destructive/30 bg-destructive/10 text-destructive dark:border-destructive/40 dark:bg-destructive/10 dark:text-destructive",
                                   ]}
                                 >
                                   {user.status === "active"
@@ -2207,7 +2207,7 @@ const tabLinkBase =
               <section class="mt-6">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-lg border border-primary/40 bg-card p-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
+                  class="grid gap-3 rounded-lg border border-primary/40 bg-card p-5 dark:border-[#242429] dark:bg-[#141417] sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
                 >
                   <input
                     type="hidden"
@@ -2283,11 +2283,11 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="mt-4 overflow-x-auto rounded-lg border border-border bg-card"
+                    class="mt-4 overflow-x-auto rounded-lg border border-border bg-card dark:border-[#242429] dark:bg-[#141417]"
                   >
                     <table class="w-full min-w-[56rem] text-left text-sm tabular-nums">
                       <thead
-                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
+                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#A1A1AA]"
                       >
                         <tr>
                           <th scope="col" class="px-4 py-3 font-semibold">
@@ -2319,7 +2319,7 @@ const tabLinkBase =
                           </tr>
                         ) : (
                           collaborators.map((collaborator) => (
-                            <tr class="border-b last:border-b-0 align-top">
+                            <tr class="border-b last:border-b-0 align-top dark:border-[#242429]">
                               <td class="px-4 py-3">
                                 <input
                                   form={`collaborator-update-${collaborator.id}`}
@@ -2436,7 +2436,7 @@ const tabLinkBase =
               <section class="mt-6 space-y-4">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-[1fr_auto] sm:items-end"
+                  class="grid gap-3 rounded-lg border border-border bg-card p-4 dark:border-[#242429] dark:bg-[#141417] sm:grid-cols-[1fr_auto] sm:items-end"
                 >
                   <input
                     type="hidden"
@@ -2467,11 +2467,11 @@ const tabLinkBase =
                 </form>
 
                 <div
-                  class="overflow-x-auto rounded-lg border border-border bg-card"
+                  class="overflow-x-auto rounded-lg border border-border bg-card dark:border-[#242429] dark:bg-[#141417]"
                 >
                   <table class="w-full min-w-[36rem] text-left text-sm tabular-nums">
                     <thead
-                      class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
+                      class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#A1A1AA]"
                     >
                       <tr>
                         <th scope="col" class="px-4 py-3 font-semibold">
@@ -2494,7 +2494,7 @@ const tabLinkBase =
                         </tr>
                       ) : (
                         instruments.map((instrument) => (
-                          <tr class="border-b last:border-b-0">
+                          <tr class="border-b last:border-b-0 dark:border-[#242429]">
                             <td class="px-4 py-3">
                               <input
                                 form={`instrument-update-${instrument.id}`}
@@ -2588,11 +2588,11 @@ const tabLinkBase =
                   </p>
                 ) : (
                   <div
-                    class="overflow-x-auto rounded-lg border border-border bg-card"
+                    class="overflow-x-auto rounded-lg border border-border bg-card dark:border-[#242429] dark:bg-[#141417]"
                   >
                     <table class="w-full min-w-[52rem] text-left text-sm tabular-nums">
                       <thead
-                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground"
+                        class="border-b border-border bg-background/60 text-xs font-medium text-muted-foreground dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#A1A1AA]"
                       >
                         <tr>
                           <th scope="col" class="px-4 py-3 font-semibold">
@@ -2621,7 +2621,7 @@ const tabLinkBase =
                           </tr>
                         ) : (
                           auditLogs.map((log) => (
-                            <tr class="border-b last:border-b-0 align-top">
+                            <tr class="border-b last:border-b-0 align-top dark:border-[#242429]">
                               <td
                                 class="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground"
                               >
@@ -2632,7 +2632,7 @@ const tabLinkBase =
                               </td>
                               <td class="px-4 py-3">
                                 <span
-                                  class="w-fit rounded-full border px-2 py-0.5 text-xs"
+                                  class="w-fit rounded-full border px-2 py-0.5 text-xs dark:border-[#242429] dark:bg-[#1C1C21] dark:text-[#F4F4F6]"
                                 >
                                   {actionLabel(log.action)}
                                 </span>

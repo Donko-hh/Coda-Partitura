@@ -49,69 +49,76 @@ const initials = (name: string) => {
     id="contenido"
     class="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14"
   >
-    <header
-      class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between"
-    >
-      <div>
-        <p class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-technical">
-          Comunidad · Archivo Coda
-        </p>
-        <h1 class="mt-1.5 font-display text-3xl font-bold tracking-[-0.02em] text-foreground sm:text-4xl">
-          Colaboradores
-        </h1>
-        <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Iglesias y congregaciones que comparten partituras para este catálogo.
-        </p>
-      </div>
-      {!loadError && collaborators.length > 0 && (
-        <span class="font-mono text-xs text-muted-foreground">
-          {String(collaborators.length).padStart(2, "0")}{" "}
-          {collaborators.length === 1 ? "COLABORADOR" : "COLABORADORES"}
-        </span>
-      )}
+    <header class="border-b border-border pb-8 dark:border-border/70">
+      <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-technical">
+        Comunidad y aportes
+      </p>
+      <h1 class="mt-2 font-display text-3xl font-bold tracking-[-0.02em] text-foreground sm:text-4xl">
+        Colaboradores
+      </h1>
+      <p class="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+        Músicos, transcriptores e iglesias que dedican tiempo y oficio para compartir arreglos y facilitar el trabajo en el atril.
+      </p>
     </header>
 
     {
       loadError ? (
         <p
           role="alert"
-          class="mt-8 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-6 text-sm text-destructive"
+          class="mt-8 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-6 text-sm text-destructive dark:border-destructive/40 dark:bg-destructive/10"
         >
           No se pudieron cargar los colaboradores.
         </p>
       ) : collaborators.length === 0 ? (
-        <p class="mt-8 rounded-lg border border-dashed border-border bg-card px-5 py-10 text-sm text-muted-foreground">
+        <p class="mt-8 rounded-2xl border border-dashed border-border bg-card px-5 py-10 text-sm text-muted-foreground dark:border-border/70 dark:bg-card/70">
           Aún no hay colaboradores publicados.
         </p>
       ) : (
-        <ul class="mt-8 grid gap-4 md:grid-cols-2">
+        <ul class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
           {collaborators.map((collaborator) => (
-            <li class="flex gap-4 rounded-lg border border-border bg-card p-5 transition-colors duration-150 hover:border-foreground/30 sm:p-6">
+            <li class="flex items-start gap-4 rounded-2xl border border-border bg-card p-6 transition-colors duration-150 hover:border-foreground/20 sm:gap-5 sm:p-8 dark:border-border/70 dark:bg-card/70 dark:hover:border-foreground/30">
               <span
                 aria-hidden="true"
-                class="flex size-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted font-display text-sm font-bold tracking-[0.02em] text-foreground"
+                class="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-border bg-muted font-display text-sm font-bold tracking-[0.02em] text-foreground dark:border-border/70 dark:bg-muted/70"
               >
                 {initials(collaborator.name)}
               </span>
               <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="font-display text-lg font-semibold tracking-[-0.01em] text-foreground">
-                    {collaborator.name}
-                  </h2>
-                  <span class="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
-                    {collaborator.church}
-                  </span>
-                </div>
-                {collaborator.comment && (
-                  <p class="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                    {collaborator.comment}
-                  </p>
-                )}
+                <h2 class="truncate font-display text-lg font-semibold tracking-[-0.01em] text-foreground">
+                  {collaborator.name}
+                </h2>
+                <p class="mt-1 block truncate text-sm text-muted-foreground">
+                  {collaborator.church}
+                </p>
+                <p class="mt-3 min-h-[1.5rem] text-sm leading-relaxed text-muted-foreground">
+                  {collaborator.comment ?? ""}
+                </p>
               </div>
             </li>
           ))}
         </ul>
       )
     }
+
+    <section
+      class="mt-10 flex flex-col gap-5 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:p-8 dark:border-border/70 dark:bg-card/70"
+    >
+      <div class="max-w-2xl">
+        <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-foreground sm:text-2xl">
+          ¿Tienes transcripciones o arreglos propios?
+        </h2>
+        <p class="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+          Si preparas partituras para tu iglesia o instrumento y quieres compartirlas para que ayuden a otros músicos en sus ensayos, escríbeme y las sumamos al catálogo.
+        </p>
+      </div>
+      <a
+        href="https://www.instagram.com/joaaaakohh/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground dark:bg-foreground dark:text-background"
+      >
+        Escribir por Instagram (@joaaaakohh) ↗
+      </a>
+    </section>
   </main>
 </BaseLayout>
