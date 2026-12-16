@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Coda">
+  <rect width="512" height="512" fill="#111113" />
+  <g transform="translate(64 64) scale(16)">
+    <rect
+      x="2.5"
+      y="2.5"
+      width="19"
+      height="19"
+      rx="3"
+      fill="none"
+      stroke="#F4F4F6"
+      stroke-width="1.8"
+    />
+    <path
+      d="M14.5 7.5v7.25a2.25 2.25 0 1 1-1.5-2.12V8.9l-4 1.1v5.75a2.25 2.25 0 1 1-1.5-2.12V8.5l7-1.9Z"
+      fill="#F4F4F6"
+    />
+  </g>
+</svg>

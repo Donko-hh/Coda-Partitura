@@ -56,6 +56,81 @@ if (score && canRead && auth) {
 const justUploaded = Astro.url.searchParams.get("subida") === "1";
 const justUpdated = Astro.url.searchParams.get("actualizada") === "1";
 const loginHref = `/login?next=${encodeURIComponent(`/partitura/${id}`)}`;
+
+const rawFolder = Astro.url.searchParams.get("folder") ?? "";
+const folderId = isUuid(rawFolder) ? rawFolder : "";
+
+type SetlistItem = { score_id: string; display_name: string };
+type SetlistRow = {
+  score_id: string;
+  scores:
+    | { display_name: string | null }
+    | { display_name: string | null }[]
+    | null;
+};
+
+let setlistItems: SetlistItem[] = [];
+let setlistFolderName = "";
+let setlistIndex = -1;
+
+if (score && folderId && canRead && auth) {
+  try {
+    const [folderResult, itemsResult] = await Promise.all([
+      auth.supabase
+        .from("folders")
+        .select("id,name")
+        .eq("id", folderId)
+        .maybeSingle(),
+      auth.supabase
+        .from("folder_scores")
+        .select("score_id,position,scores(display_name)")
+        .eq("folder_id", folderId)
+        .order("position", { ascending: true }),
+    ]);
+
+    if (folderResult.error) {
+      logSupabaseError("No se pudo cargar la carpeta del setlist", folderResult.error);
+    } else if (folderResult.data) {
+      setlistFolderName =
+        typeof folderResult.data.name === "string"
+          ? folderResult.data.name
+          : "";
+    }
+
+    if (itemsResult.error) {
+      logSupabaseError(
+        "No se pudieron cargar las partituras del setlist",
+        itemsResult.error,
+      );
+    } else {
+      setlistItems = ((itemsResult.data ?? []) as SetlistRow[]).map((row) => {
+        const scoreRow = Array.isArray(row.scores)
+          ? (row.scores[0] ?? null)
+          : row.scores;
+        return {
+          score_id: row.score_id,
+          display_name: scoreRow?.display_name ?? "Partitura",
+        };
+      });
+      setlistIndex = setlistItems.findIndex((item) => item.score_id === id);
+    }
+  } catch (error) {
+    logSupabaseError("No se pudo cargar la carpeta del setlist", error);
+  }
+}
+
+const showSetlist = Boolean(setlistFolderName && setlistItems.length > 0);
+const setlistPrev =
+  setlistIndex > 0 ? setlistItems[setlistIndex - 1] : null;
+const setlistNext =
+  setlistIndex >= 0 && setlistIndex < setlistItems.length - 1
+    ? setlistItems[setlistIndex + 1]
+    : null;
+const setlistHref = (scoreId: string) =>
+  `/partitura/${scoreId}?folder=${encodeURIComponent(folderId)}`;
+const shareUrl = score
+  ? `${Astro.url.origin}/partitura/${id}${folderId ? `?folder=${encodeURIComponent(folderId)}` : ""}`
+  : "";
 const publishedAt = score
   ? new Intl.DateTimeFormat("es", {
       day: "2-digit",
@@ -71,7 +146,36 @@ const publishedAt = score
 >
   <SiteHeader auth={auth} />
 
-  <main id="contenido" class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+  <main
+    id="contenido"
+    class:list={[
+      "mx-auto max-w-4xl px-4 py-10 sm:px-6",
+      showSetlist && "pb-28",
+    ]}
+  >
+    {score && (
+      <div class="sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-end gap-2 border-b border-border bg-card/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
+        <button
+          type="button"
+          data-wake-lock-toggle
+          hidden
+          aria-pressed="false"
+          class="wake-button inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:border-foreground hover:text-foreground"
+        >
+          <span aria-hidden="true" class="size-1.5 rounded-full bg-current"></span>
+          <span data-wake-label>Pantalla activa</span>
+        </button>
+        <button
+          type="button"
+          data-share-url={shareUrl}
+          data-share-title={score.display_name}
+          class="inline-flex min-h-8 items-center rounded-full border border-border bg-card px-3 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:border-foreground hover:text-foreground"
+        >
+          <span data-share-label>Compartir</span>
+        </button>
+      </div>
+    )}
+
     {(justUploaded || justUpdated) && (
       <p
         role="status"
@@ -176,4 +280,211 @@ const publishedAt = score
       </div>
     )}
   </main>
+
+  {showSetlist && (
+    <nav
+      aria-label={`Setlist de ${setlistFolderName}`}
+      class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-3 py-2.5 backdrop-blur"
+    >
+      <div class="mx-auto flex max-w-4xl items-center justify-between gap-2">
+        {setlistPrev ? (
+          <a
+            href={setlistHref(setlistPrev.score_id)}
+            class="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:border-foreground"
+          >
+            ← Anterior
+          </a>
+        ) : (
+          <span
+            aria-disabled="true"
+            class="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground/70"
+          >
+            ← Anterior
+          </span>
+        )}
+
+        <p class="min-w-0 truncate text-center font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+          <span class="font-semibold text-foreground">
+            {setlistIndex >= 0 ? setlistIndex + 1 : "–"} / {setlistItems.length}
+          </span>
+          {" · "}
+          {setlistFolderName}
+        </p>
+
+        {setlistNext ? (
+          <a
+            href={setlistHref(setlistNext.score_id)}
+            class="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:border-foreground"
+          >
+            Siguiente →
+          </a>
+        ) : (
+          <span
+            aria-disabled="true"
+            class="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground/70"
+          >
+            Siguiente →
+          </span>
+        )}
+      </div>
+    </nav>
+  )}
 </BaseLayout>
+
+<script>
+  const copyShareUrl = async (url: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        return true;
+      }
+    } catch {
+      // Fallback below.
+    }
+
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = url;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      textarea.remove();
+      return copied;
+    } catch {
+      return false;
+    }
+  };
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-share-url]")
+    .forEach((button) => {
+      let resetTimer: number | undefined;
+      const label = button.querySelector<HTMLElement>("[data-share-label]");
+
+      const showFeedback = (text: string) => {
+        if (!label) return;
+        const original = label.dataset.originalLabel ?? label.textContent ?? "Compartir";
+        label.dataset.originalLabel = original;
+        label.textContent = text;
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          label.textContent = original;
+        }, 2000);
+      };
+
+      button.addEventListener("click", async () => {
+        const url = button.dataset.shareUrl || window.location.href;
+        const title = button.dataset.shareTitle || document.title;
+        const isMobile = window.matchMedia("(pointer: coarse)").matches;
+
+        if (isMobile && typeof navigator.share === "function") {
+          try {
+            await navigator.share({ title, url });
+            return;
+          } catch (error) {
+            if ((error as DOMException | undefined)?.name === "AbortError") {
+              return;
+            }
+          }
+        }
+
+        const copied = await copyShareUrl(url);
+        showFeedback(copied ? "Enlace copiado" : "No se pudo copiar");
+      });
+    });
+
+  type WakeLockSentinelLike = EventTarget & {
+    release: () => Promise<void>;
+    released?: boolean;
+  };
+
+  const wakeLockApi = (
+    navigator as Navigator & {
+      wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };
+    }
+  ).wakeLock;
+
+  const wakeButton = document.querySelector<HTMLButtonElement>(
+    "[data-wake-lock-toggle]",
+  );
+
+  if (wakeButton && wakeLockApi) {
+    wakeButton.hidden = false;
+    const wakeLabel = wakeButton.querySelector<HTMLElement>("[data-wake-label]");
+    let sentinel: WakeLockSentinelLike | null = null;
+    let wantActive = true;
+
+    const setWakeUi = (active: boolean) => {
+      wakeButton.setAttribute("aria-pressed", active ? "true" : "false");
+      if (wakeLabel) {
+        wakeLabel.textContent = active ? "Pantalla activa" : "Activar pantalla";
+      }
+    };
+
+    const requestWakeLock = async () => {
+      if (!wantActive || sentinel) return;
+      try {
+        const current = await wakeLockApi.request("screen");
+        if (!wantActive) {
+          await current.release().catch(() => undefined);
+          return;
+        }
+        sentinel = current;
+        setWakeUi(true);
+        current.addEventListener("release", () => {
+          if (sentinel === current) {
+            sentinel = null;
+            setWakeUi(false);
+          }
+        });
+      } catch {
+        sentinel = null;
+        setWakeUi(false);
+      }
+    };
+
+    wakeButton.addEventListener("click", async () => {
+      if (sentinel) {
+        wantActive = false;
+        const current = sentinel;
+        sentinel = null;
+        try {
+          await current.release();
+        } catch {
+          // Ignore release errors.
+        }
+        setWakeUi(false);
+        return;
+      }
+
+      wantActive = true;
+      await requestWakeLock();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && wantActive && !sentinel) {
+        void requestWakeLock();
+      }
+    });
+
+    setWakeUi(false);
+    void requestWakeLock();
+  }
+</script>
+
+<style>
+  .wake-button[aria-pressed="true"] {
+    border-color: rgb(4 120 87 / 0.35);
+    background-color: rgb(236 253 245);
+    color: rgb(6 95 70);
+  }
+
+  :global(.dark) .wake-button[aria-pressed="true"] {
+    border-color: rgb(52 211 153 / 0.4);
+    background-color: rgb(6 78 59 / 0.35);
+    color: rgb(110 231 183);
+  }
+</style>

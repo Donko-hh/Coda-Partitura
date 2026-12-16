@@ -15,7 +15,14 @@ import type { Collection, ScoreSearchRow, Tag } from "@/lib/types";
 
 export const prerender = false;
 
+const normalizeSearch = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
 const q = (Astro.url.searchParams.get("q") ?? "").trim();
+const normalizedQuery = normalizeSearch(q);
 const page = parsePage(Astro.url.searchParams.get("page"));
 const rawInstrument =
   Astro.url.searchParams.get("instrument") ??
@@ -71,7 +78,7 @@ let myFolders: { id: string; name: string }[] = [];
 try {
   [scores, instruments, collections, myFolders] = await Promise.all([
     searchScores({
-      query: q,
+      query: normalizedQuery,
       tagIds,
       page,
       collection: selectedCollection,
@@ -107,15 +114,6 @@ const collectionHref = (slug: string | null) => {
   return query ? `/catalogo?${query}` : "/catalogo";
 };
 
-const tabClass =
-  "inline-flex min-h-10 shrink-0 items-center border px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] transition-colors duration-150";
-const activeTabClass =
-  "border-[#111014] bg-[#111014] text-[#f4f1ea]";
-const inactiveTabClass =
-  "border-[#d8d2c5] bg-[#f4f1ea] text-[#57534e] hover:border-[#111014] hover:text-[#111014]";
-
-const underlineInputClass =
-  "h-12 w-full border-0 border-b border-[#111014] bg-transparent text-base text-[#111014] outline-none transition-colors duration-150 placeholder:text-[#57534e] focus-visible:border-[#8f3216]";
 ---
 
 <BaseLayout
@@ -124,22 +122,22 @@ const underlineInputClass =
 >
   <SiteHeader auth={auth} sticky />
 
-  <main id="contenido" class="w-full flex-1 bg-white">
+  <main id="contenido" class="w-full flex-1 bg-background">
     <div class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8]">
+          <p class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-technical">
             Archivo digital
           </p>
-          <h1 class="mt-2 font-display text-3xl font-bold tracking-[-0.02em] text-[#09090B] sm:text-4xl">
+          <h1 class="mt-2 font-display text-3xl font-bold tracking-[-0.02em] text-foreground sm:text-4xl">
             Catálogo de partituras
           </h1>
-          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-[#52525B] sm:text-base">
+          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
             Busca, filtra y abre el PDF listo para el atril.
           </p>
         </div>
         {!loadError && (
-          <span class="font-mono text-xs text-[#52525B]">
+          <span class="font-mono text-xs text-muted-foreground">
             {String(scores.length).padStart(2, "0")}{" "}
             {scores.length === 1 ? "PARTITURA" : "PARTITURAS"} · PÁG.{" "}
             {String(page).padStart(2, "0")}
@@ -150,7 +148,7 @@ const underlineInputClass =
       <!-- Filtros horizontales -->
       <section
         aria-label="Filtros del catálogo"
-        class="mt-6 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-4 sm:p-5"
+        class="mt-6 rounded-xl border border-border bg-muted p-4 sm:p-5"
       >
         <div class="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
           <!-- Buscador -->
@@ -169,7 +167,7 @@ const underlineInputClass =
                 fill="none"
                 stroke="currentColor"
                 stroke-width="1.75"
-                class="pointer-events-none absolute left-3.5 size-4 text-[#52525B]"
+                class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
               >
                 <circle cx="11" cy="11" r="7"></circle>
                 <path d="m20 20-3.5-3.5"></path>
@@ -182,18 +180,18 @@ const underlineInputClass =
                 placeholder="Buscar por título o compositor..."
                 autocomplete="off"
                 enterkeyhint="search"
-                class="h-11 w-full rounded-lg border border-[#E4E4E7] bg-white pl-10 pr-24 text-sm text-[#09090B] outline-none transition-colors duration-150 placeholder:text-[#52525B] focus:border-[#09090B]"
+                class="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-24 text-sm text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground focus:border-foreground"
               />
               <div class="absolute right-2 flex items-center gap-1.5">
                 <kbd
                   aria-hidden="true"
-                  class="hidden rounded border border-[#E4E4E7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[11px] text-[#52525B] sm:inline-block"
+                  class="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline-block"
                 >
                   /
                 </kbd>
                 <button
                   type="submit"
-                  class="inline-flex h-8 items-center rounded-md bg-[#18181B] px-3 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+                  class="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
                 >
                   Buscar
                 </button>
@@ -213,7 +211,7 @@ const underlineInputClass =
             <select
               id="catalog-instrument"
               name="instrument"
-              class="h-11 w-full rounded-lg border border-[#E4E4E7] bg-white px-3 text-sm text-[#09090B] outline-none transition-colors duration-150 focus:border-[#09090B] lg:w-56"
+              class="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors duration-150 focus:border-foreground lg:w-56"
             >
               <option value="">Todos los instrumentos</option>
               {instruments.map((instrument) => (
@@ -227,7 +225,7 @@ const underlineInputClass =
             </select>
             <button
               type="submit"
-              class="inline-flex h-11 shrink-0 items-center rounded-lg border border-[#E4E4E7] bg-white px-3.5 text-sm font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B] hover:bg-white"
+              class="inline-flex h-11 shrink-0 items-center rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors duration-150 hover:border-foreground hover:bg-card"
             >
               Aplicar
             </button>
@@ -237,9 +235,9 @@ const underlineInputClass =
         <!-- Pastillas de colección -->
         <nav
           aria-label="Filtrar por colección"
-          class="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E4E4E7] pt-4"
+          class="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4"
         >
-          <span class="mr-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#52525B]">
+          <span class="mr-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
             Colecciones
           </span>
           <a
@@ -248,8 +246,8 @@ const underlineInputClass =
             class:list={[
               "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150",
               !selectedCollection
-                ? "border-[#18181B] bg-[#18181B] text-white"
-                : "border-[#E4E4E7] bg-white text-[#52525B] hover:border-[#09090B] hover:text-[#09090B]",
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground hover:border-foreground hover:text-foreground",
             ]}
           >
             Todas
@@ -265,8 +263,8 @@ const underlineInputClass =
                 class:list={[
                   "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150",
                   isSelected
-                    ? "border-[#18181B] bg-[#18181B] text-white"
-                    : "border-[#E4E4E7] bg-white text-[#52525B] hover:border-[#09090B] hover:text-[#09090B]",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-foreground hover:text-foreground",
                 ]}
               >
                 {collection.name}
@@ -279,7 +277,7 @@ const underlineInputClass =
       <!-- Chips para quitar filtros activos en 1 clic -->
       {(q || selectedCollection || selectedInstrumentId) && (
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="font-mono text-[11px] uppercase text-[#52525B]">
+          <span class="font-mono text-[11px] uppercase text-muted-foreground">
             Filtros:
           </span>
           {q && (() => {
@@ -290,10 +288,10 @@ const underlineInputClass =
             return (
               <a
                 href={clearQ}
-                class="inline-flex items-center gap-1.5 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 text-xs text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+                class="inline-flex items-center gap-1.5 rounded border border-border bg-muted px-2 py-1 text-xs text-foreground transition-colors duration-150 hover:border-foreground"
               >
                 <span>Búsqueda: “{q}”</span>
-                <span aria-hidden="true" class="font-mono text-[#52525B]">×</span>
+                <span aria-hidden="true" class="font-mono text-muted-foreground">×</span>
               </a>
             );
           })()}
@@ -304,10 +302,10 @@ const underlineInputClass =
             return (
               <a
                 href={collectionHref(null)}
-                class="inline-flex items-center gap-1.5 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 text-xs text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+                class="inline-flex items-center gap-1.5 rounded border border-border bg-muted px-2 py-1 text-xs text-foreground transition-colors duration-150 hover:border-foreground"
               >
                 <span>Colección: {activeCol?.name ?? selectedCollection}</span>
-                <span aria-hidden="true" class="font-mono text-[#52525B]">×</span>
+                <span aria-hidden="true" class="font-mono text-muted-foreground">×</span>
               </a>
             );
           })()}
@@ -320,16 +318,16 @@ const underlineInputClass =
             return (
               <a
                 href={clearInst}
-                class="inline-flex items-center gap-1.5 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 text-xs text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+                class="inline-flex items-center gap-1.5 rounded border border-border bg-muted px-2 py-1 text-xs text-foreground transition-colors duration-150 hover:border-foreground"
               >
                 <span>Instrumento: {activeInst?.name ?? "Seleccionado"}</span>
-                <span aria-hidden="true" class="font-mono text-[#52525B]">×</span>
+                <span aria-hidden="true" class="font-mono text-muted-foreground">×</span>
               </a>
             );
           })()}
           <a
             href="/catalogo"
-            class="font-mono text-[11px] font-medium text-[#1D4ED8] hover:underline"
+            class="font-mono text-[11px] font-medium text-technical hover:underline"
           >
             Limpiar todo
           </a>
@@ -339,7 +337,7 @@ const underlineInputClass =
       {loadError && (
         <div
           role="alert"
-          class="mt-6 rounded-md border border-[#DC2626]/30 bg-[#DC2626]/5 px-4 py-3 text-sm text-[#DC2626]"
+          class="mt-6 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
         >
           No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.
         </div>
@@ -348,13 +346,14 @@ const underlineInputClass =
       <!-- Listado de partituras a todo el ancho -->
       {!loadError && (
         scores.length === 0 ? (
-          <p class="mt-6 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-4 py-12 text-center text-sm text-[#52525B]">
+          <p class="mt-6 rounded-xl border border-border bg-muted px-4 py-12 text-center text-sm text-muted-foreground">
             {q || selectedInstrumentId || selectedCollection
               ? "No hay coincidencias. Prueba con otra búsqueda, instrumento o colección."
               : "Todavía no hay partituras publicadas en el catálogo."}
           </p>
         ) : (
-          <ul class="mt-6 space-y-3">
+          <>
+          <ul class="mt-6 space-y-3" data-catalog-list>
             {scores.map((score, index) => {
               const rowNumber = String(
                 (page - 1) * PAGE_SIZE + index + 1,
@@ -363,37 +362,58 @@ const underlineInputClass =
                 .split(",")
                 .map((item) => item.trim())
                 .filter(Boolean);
+              const searchText = normalizeSearch(
+                [
+                  score.display_name,
+                  score.song_title,
+                  score.song_composer ?? "",
+                  score.version_label ?? "",
+                  score.instrument ?? "",
+                ].join(" "),
+              );
               return (
-                <li class="rounded-xl border border-[#E4E4E7] bg-white p-4 transition-colors duration-150 hover:border-[#D4D4D8] sm:p-5">
+                <li
+                  data-catalog-item
+                  data-search={searchText}
+                  class="rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:border-foreground/30 sm:p-5"
+                >
                   <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="flex min-w-0 items-start gap-3">
-                      <span class="mt-0.5 shrink-0 font-mono text-xs text-[#A1A1AA]">
+                      <span class="mt-0.5 shrink-0 font-mono text-xs text-muted-foreground/70">
                         {rowNumber}
                       </span>
                       <div class="min-w-0">
-                        <h2 class="font-display text-base font-semibold leading-snug text-[#09090B] sm:text-lg">
+                        <h2 class="font-display text-base font-semibold leading-snug text-foreground sm:text-lg">
                           {score.display_name}
                         </h2>
                         <div class="mt-2 flex flex-wrap gap-1.5">
                           {instrumentList.length > 0 ? (
                             instrumentList.map((inst) => (
-                              <span class="inline-block rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-0.5 font-mono text-[11px] text-[#52525B]">
+                              <span class="inline-block rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
                                 {inst}
                               </span>
                             ))
                           ) : (
-                            <span class="font-mono text-xs text-[#52525B]">—</span>
+                            <span class="font-mono text-xs text-muted-foreground">—</span>
                           )}
                         </div>
                       </div>
                     </div>
 
                     <div class="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+                      <button
+                        type="button"
+                        data-share-url={`${Astro.url.origin}/partitura/${score.score_id}`}
+                        data-share-title={score.display_name}
+                        class="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-foreground hover:text-foreground"
+                      >
+                        <span data-share-label>Compartir</span>
+                      </button>
                       <a
                         href={`/api/partitura/${score.score_id}/pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[#18181B] px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
                       >
                         <span>Ver PDF</span>
                         <span aria-hidden="true">↗</span>
@@ -401,7 +421,7 @@ const underlineInputClass =
                       {score.can_edit && (
                         <a
                           href={`/partitura/${score.score_id}/editar`}
-                          class="inline-flex min-h-11 items-center rounded-lg border border-[#E4E4E7] bg-white px-3 text-xs font-medium text-[#52525B] transition-colors duration-150 hover:border-[#09090B] hover:text-[#09090B]"
+                          class="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-foreground hover:text-foreground"
                         >
                           Editar
                         </a>
@@ -409,13 +429,13 @@ const underlineInputClass =
                       {canUseFolders &&
                         (myFolders.length > 0 ? (
                           <details class="relative text-left">
-                            <summary class="inline-flex min-h-11 cursor-pointer list-none items-center rounded-lg border border-[#E4E4E7] bg-white px-3 text-xs font-medium text-[#52525B] transition-colors duration-150 hover:border-[#09090B] hover:text-[#09090B]">
+                            <summary class="inline-flex min-h-11 cursor-pointer list-none items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-foreground hover:text-foreground">
                               + Carpeta
                             </summary>
                             <form
                               action="/mis-carpetas"
                               method="post"
-                              class="mt-2 flex items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white p-2 sm:absolute sm:right-0 sm:z-20"
+                              class="mt-2 flex items-center gap-1.5 rounded-md border border-border bg-card p-2 sm:absolute sm:right-0 sm:z-20"
                             >
                               <input type="hidden" name="action" value="add" />
                               <input
@@ -432,7 +452,7 @@ const underlineInputClass =
                                 name="folder_id"
                                 required
                                 aria-label="Elegir carpeta"
-                                class="h-8 max-w-40 rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 text-xs text-[#09090B] outline-none focus:border-[#09090B]"
+                                class="h-8 max-w-40 rounded border border-border bg-muted px-2 text-xs text-foreground outline-none focus:border-foreground"
                               >
                                 <option value="">Elige...</option>
                                 {myFolders.map((folder) => (
@@ -441,7 +461,7 @@ const underlineInputClass =
                               </select>
                               <button
                                 type="submit"
-                                class="h-8 rounded bg-[#18181B] px-2.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-[#27272A]"
+                                class="h-8 rounded bg-primary px-2.5 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
                               >
                                 Guardar
                               </button>
@@ -450,7 +470,7 @@ const underlineInputClass =
                         ) : (
                           <a
                             href="/mis-carpetas"
-                            class="inline-flex min-h-11 items-center rounded-lg border border-[#E4E4E7] bg-white px-3 text-xs font-medium text-[#52525B] transition-colors duration-150 hover:border-[#09090B] hover:text-[#09090B]"
+                            class="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-foreground hover:text-foreground"
                           >
                             + Carpeta
                           </a>
@@ -461,6 +481,14 @@ const underlineInputClass =
               );
             })}
           </ul>
+          <p
+            data-catalog-empty
+            hidden
+            class="mt-6 rounded-xl border border-border bg-muted px-4 py-12 text-center text-sm text-muted-foreground"
+          >
+            No hay coincidencias. Prueba con otra búsqueda, instrumento o colección.
+          </p>
+          </>
         )
       )}
 
@@ -478,6 +506,44 @@ const underlineInputClass =
 </BaseLayout>
 
 <script>
+  const normalizeCatalogText = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
+  const searchInput = document.getElementById(
+    "catalog-search",
+  ) as HTMLInputElement | null;
+
+  if (searchInput) {
+    const items = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-catalog-item]"),
+    );
+    const emptyState = document.querySelector<HTMLElement>(
+      "[data-catalog-empty]",
+    );
+
+    const applyInstantFilter = () => {
+      const term = normalizeCatalogText(searchInput.value.trim());
+      let visible = 0;
+
+      for (const item of items) {
+        const matches =
+          term.length === 0 || (item.dataset.search ?? "").includes(term);
+        item.hidden = !matches;
+        if (matches) visible += 1;
+      }
+
+      if (emptyState && items.length > 0) {
+        emptyState.hidden = visible > 0;
+      }
+    };
+
+    searchInput.addEventListener("input", applyInstantFilter);
+    applyInstantFilter();
+  }
+
   document.addEventListener("keydown", (event) => {
     if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) {
       return;
@@ -492,10 +558,73 @@ const underlineInputClass =
     ) {
       return;
     }
-    const searchInput = document.getElementById("catalog-search") as HTMLInputElement | null;
     if (searchInput) {
       event.preventDefault();
       searchInput.focus();
     }
   });
+
+  const copyShareUrl = async (url: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        return true;
+      }
+    } catch {
+      // Fallback below.
+    }
+
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = url;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      textarea.remove();
+      return copied;
+    } catch {
+      return false;
+    }
+  };
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-share-url]")
+    .forEach((button) => {
+      let resetTimer: number | undefined;
+      const label = button.querySelector<HTMLElement>("[data-share-label]");
+
+      const showFeedback = (text: string) => {
+        if (!label) return;
+        const original = label.dataset.originalLabel ?? label.textContent ?? "Compartir";
+        label.dataset.originalLabel = original;
+        label.textContent = text;
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          label.textContent = original;
+        }, 2000);
+      };
+
+      button.addEventListener("click", async () => {
+        const url = button.dataset.shareUrl || window.location.href;
+        const title = button.dataset.shareTitle || document.title;
+        const isMobile = window.matchMedia("(pointer: coarse)").matches;
+
+        if (isMobile && typeof navigator.share === "function") {
+          try {
+            await navigator.share({ title, url });
+            return;
+          } catch (error) {
+            if ((error as DOMException | undefined)?.name === "AbortError") {
+              return;
+            }
+          }
+        }
+
+        const copied = await copyShareUrl(url);
+        showFeedback(copied ? "Enlace copiado" : "No se pudo copiar");
+      });
+    });
 </script>

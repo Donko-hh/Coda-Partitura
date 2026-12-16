@@ -411,15 +411,24 @@ const inputClass =
                       <ul class="mt-4 divide-y rounded-xl border">
                         {folderScores.map((link) => (
                           <li class="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-                            <span class="text-sm font-medium">
+                            <a
+                              href={`/partitura/${link.score_id}?folder=${folder.id}`}
+                              class="text-sm font-medium underline-offset-4 hover:underline"
+                            >
                               {scoreName(link)}
-                            </span>
+                            </a>
                             <div class="flex flex-wrap items-center gap-2">
+                              <a
+                                href={`/partitura/${link.score_id}?folder=${folder.id}`}
+                                class={`${buttonVariants({ size: "default" })} min-h-10 px-4`}
+                              >
+                                Abrir
+                              </a>
                               <a
                                 href={`/api/partitura/${link.score_id}/pdf`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class={`${buttonVariants({ size: "default" })} min-h-10 px-4`}
+                                class={buttonVariants({ variant: "outline", size: "sm" })}
                               >
                                 Ver PDF
                               </a>

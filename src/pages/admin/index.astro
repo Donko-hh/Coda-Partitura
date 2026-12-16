@@ -2865,6 +2865,13 @@ const tabLinkBase =
 
         if (!form || !input) return;
 
+        document
+          .querySelectorAll<HTMLButtonElement>("[data-batch-save]")
+          .forEach((saveButton) => {
+            saveButton.disabled = true;
+            saveButton.textContent = "Guardando...";
+          });
+
         input.value = JSON.stringify(payload);
         form.submit();
       });

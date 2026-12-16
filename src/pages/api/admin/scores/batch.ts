@@ -116,16 +116,38 @@ export const POST: APIRoute = async ({
   const service = createServiceRoleClient();
   const scoreIds = updates.map((update) => update.scoreId);
 
-  const nameResults = await Promise.all(
-    updates.map((update) =>
-      service
-        .from("scores")
-        .update({ display_name: update.displayName })
-        .eq("id", update.scoreId),
-    ),
+  const { data: currentScores, error: lookupError } = await service
+    .from("scores")
+    .select("id,song_id")
+    .in("id", scoreIds);
+
+  if (lookupError) {
+    logSupabaseError(
+      "No se pudieron consultar las partituras del lote",
+      lookupError,
+    );
+    return backWith({ error: "No se pudieron actualizar las partituras." });
+  }
+
+  const songIdByScoreId = new Map<string, string>(
+    (currentScores ?? []).map((row: { id: string; song_id: string }) => [
+      row.id,
+      row.song_id,
+    ]),
   );
 
-  const nameError = nameResults.find((result) => result.error)?.error;
+  if (scoreIds.some((scoreId) => !songIdByScoreId.has(scoreId))) {
+    return backWith({ error: "Alguna partitura del lote ya no existe." });
+  }
+
+  const { error: nameError } = await service.from("scores").upsert(
+    updates.map((update) => ({
+      id: update.scoreId,
+      song_id: songIdByScoreId.get(update.scoreId)!,
+      display_name: update.displayName,
+    })),
+    { onConflict: "id" },
+  );
 
   if (nameError) {
     logSupabaseError("No se pudieron actualizar los nombres en lote", nameError);
