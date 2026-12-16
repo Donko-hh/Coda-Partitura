@@ -21,6 +21,7 @@ export type Collection = {
   id: string;
   name: string;
   slug: string;
+  parent_id: string | null;
 };
 
 export type TagCategory = {

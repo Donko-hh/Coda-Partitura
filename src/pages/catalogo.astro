@@ -95,6 +95,34 @@ try {
 
 const hasNextPage = scores.length === PAGE_SIZE;
 
+const currentCollection =
+  collections.find(
+    (collection) =>
+      collection.slug === selectedCollection ||
+      collection.id === selectedCollection,
+  ) ?? null;
+
+const currentParentId = currentCollection?.parent_id ?? null;
+
+const parentCollection = currentParentId
+  ? (collections.find((collection) => collection.id === currentParentId) ??
+    null)
+  : null;
+
+const childCollections = currentCollection
+  ? collections.filter(
+      (collection) => collection.parent_id === currentCollection.id,
+    )
+  : [];
+
+const siblingCollections = currentParentId
+  ? collections.filter(
+      (collection) =>
+        collection.parent_id === currentParentId &&
+        collection.id !== currentCollection?.id,
+    )
+  : [];
+
 const pageHref = (targetPage: number) => {
   const params = new URLSearchParams(Astro.url.searchParams);
   if (targetPage <= 1) params.delete("page");
@@ -342,6 +370,88 @@ const collectionHref = (slug: string | null) => {
           No se pudo cargar el catálogo. Inténtalo de nuevo en unos momentos.
         </div>
       )}
+
+      {currentCollection &&
+        (parentCollection ||
+          childCollections.length > 0 ||
+          siblingCollections.length > 0) && (
+          <section
+            aria-label={`Subcarpetas de ${currentCollection.name}`}
+            class="mt-4 space-y-3 rounded-xl border border-border bg-muted p-4 dark:border-[#242429] dark:bg-[#1C1C21]"
+          >
+            {parentCollection && (
+              <a
+                href={collectionHref(parentCollection.slug)}
+                class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:border-foreground hover:bg-background dark:border-[#2E2E35] dark:bg-[#141417] dark:text-[#F4F4F6] dark:hover:border-[#52525B]"
+              >
+                <span aria-hidden="true">←</span>
+                <span>Volver a {parentCollection.name}</span>
+              </a>
+            )}
+
+            {childCollections.length > 0 && (
+              <div>
+                <p class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  Subcarpetas de {currentCollection.name}
+                </p>
+                <nav
+                  aria-label={`Subcarpetas de ${currentCollection.name}`}
+                  class="mt-2 flex flex-wrap gap-2"
+                >
+                  {childCollections.map((child) => (
+                    <a
+                      href={collectionHref(child.slug)}
+                      class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:border-foreground hover:bg-background dark:border-[#2E2E35] dark:bg-[#141417] dark:text-[#F4F4F6] dark:hover:border-[#52525B]"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        class="size-4 text-technical"
+                      >
+                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+                      </svg>
+                      <span>{child.name}</span>
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            )}
+
+            {parentCollection && siblingCollections.length > 0 && (
+              <div class="border-t border-border pt-3 dark:border-[#2E2E35]">
+                <p class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  Otras subcarpetas de {parentCollection.name}
+                </p>
+                <nav
+                  aria-label={`Otras subcarpetas de ${parentCollection.name}`}
+                  class="mt-2 flex flex-wrap gap-2"
+                >
+                  {siblingCollections.map((sibling) => (
+                    <a
+                      href={collectionHref(sibling.slug)}
+                      class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:border-foreground hover:bg-background dark:border-[#2E2E35] dark:bg-[#141417] dark:text-[#F4F4F6] dark:hover:border-[#52525B]"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        class="size-4 text-technical"
+                      >
+                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+                      </svg>
+                      <span>{sibling.name}</span>
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            )}
+          </section>
+        )}
 
       <!-- Listado de partituras a todo el ancho -->
       {!loadError && (

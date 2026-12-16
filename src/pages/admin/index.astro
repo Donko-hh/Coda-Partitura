@@ -268,6 +268,7 @@ if (authorized && Astro.request.method === "POST") {
   if (action === "collection_create") {
     const name = String(form.get("name") ?? "").trim();
     const slug = slugify(name);
+    const parentIdRaw = String(form.get("parent_id") ?? "").trim();
 
     if (!name) {
       return fail("El nombre de la colección es obligatorio.");
@@ -277,9 +278,37 @@ if (authorized && Astro.request.method === "POST") {
       return fail("Nombre de colección no válido.");
     }
 
+    if (parentIdRaw && !isUuid(parentIdRaw)) {
+      return fail("Carpeta padre no válida.");
+    }
+
+    let parentId: string | null = null;
+
+    if (parentIdRaw) {
+      const { data: parentRow, error: parentError } = await auth.supabase
+        .from("collections")
+        .select("id,parent_id")
+        .eq("id", parentIdRaw)
+        .maybeSingle();
+
+      if (parentError || !parentRow) {
+        logSupabaseError(
+          "No se pudo encontrar la carpeta padre",
+          parentError,
+        );
+        return fail("La carpeta padre no existe.");
+      }
+
+      if (parentRow.parent_id) {
+        return fail("Solo puedes anidar dentro de una carpeta principal.");
+      }
+
+      parentId = parentIdRaw;
+    }
+
     const { error } = await auth.supabase
       .from("collections")
-      .insert({ name, slug });
+      .insert({ name, slug, parent_id: parentId });
 
     if (error) {
       logSupabaseError("No se pudo crear la colección", error);
@@ -296,6 +325,7 @@ if (authorized && Astro.request.method === "POST") {
   if (action === "collection_rename") {
     const collectionId = String(form.get("collection_id") ?? "");
     const name = String(form.get("name") ?? "").trim();
+    const parentIdRaw = String(form.get("parent_id") ?? "").trim();
 
     if (!isUuid(collectionId) || !name) {
       return fail("Colección o nombre no válido.");
@@ -305,9 +335,60 @@ if (authorized && Astro.request.method === "POST") {
       return fail("El nombre de la colección es demasiado largo.");
     }
 
+    if (parentIdRaw && !isUuid(parentIdRaw)) {
+      return fail("Carpeta padre no válida.");
+    }
+
+    if (parentIdRaw === collectionId) {
+      return fail("Una carpeta no puede ser su propia carpeta padre.");
+    }
+
+    let parentId: string | null = null;
+
+    if (parentIdRaw) {
+      const { data: parentRow, error: parentError } = await auth.supabase
+        .from("collections")
+        .select("id,parent_id")
+        .eq("id", parentIdRaw)
+        .maybeSingle();
+
+      if (parentError || !parentRow) {
+        logSupabaseError(
+          "No se pudo encontrar la carpeta padre",
+          parentError,
+        );
+        return fail("La carpeta padre no existe.");
+      }
+
+      if (parentRow.parent_id) {
+        return fail("Solo puedes anidar dentro de una carpeta principal.");
+      }
+
+      const { count: childCount, error: childError } = await auth.supabase
+        .from("collections")
+        .select("id", { count: "exact", head: true })
+        .eq("parent_id", collectionId);
+
+      if (childError) {
+        logSupabaseError(
+          "No se pudieron comprobar las subcarpetas",
+          childError,
+        );
+        return fail("No se pudo actualizar la colección.");
+      }
+
+      if ((childCount ?? 0) > 0) {
+        return fail(
+          "Una carpeta con subcarpetas no puede convertirse en subcarpeta.",
+        );
+      }
+
+      parentId = parentIdRaw;
+    }
+
     const { error } = await auth.supabase
       .from("collections")
-      .update({ name })
+      .update({ name, parent_id: parentId })
       .eq("id", collectionId);
 
     if (error) {
@@ -830,7 +911,7 @@ if (authorized) {
     wantsCollections
       ? auth.supabase
           .from("collections")
-          .select("id,name,slug")
+          .select("id,name,slug,parent_id")
           .order("name", { ascending: true })
       : Promise.resolve({ data: null, error: null }),
     wantsMemberships
@@ -971,6 +1052,46 @@ const collectionViews = collections.map((collection) => ({
   ...collection,
   scoreIds: membershipsByCollection.get(collection.id) ?? new Set<string>(),
 }));
+
+const collectionNameById = new Map(
+  collections.map((collection) => [collection.id, collection.name] as const),
+);
+
+const childCountByCollection = new Map<string, number>();
+for (const collection of collections) {
+  if (!collection.parent_id) continue;
+  childCountByCollection.set(
+    collection.parent_id,
+    (childCountByCollection.get(collection.parent_id) ?? 0) + 1,
+  );
+}
+
+const hasChildCollections = (collectionId: string) =>
+  (childCountByCollection.get(collectionId) ?? 0) > 0;
+
+const rootCollections = collections.filter((collection) => !collection.parent_id);
+
+const collectionViewsByParent = new Map<string, typeof collectionViews>();
+for (const view of collectionViews) {
+  if (!view.parent_id) continue;
+  const siblings = collectionViewsByParent.get(view.parent_id) ?? [];
+  siblings.push(view);
+  collectionViewsByParent.set(view.parent_id, siblings);
+}
+
+const orderedCollectionViews = collectionViews
+  .filter(
+    (view) => !view.parent_id || !collectionNameById.has(view.parent_id),
+  )
+  .flatMap((root) => [
+    root,
+    ...(collectionViewsByParent.get(root.id) ?? []),
+  ]);
+
+const collectionParentName = (collection: Collection): string | null =>
+  collection.parent_id
+    ? (collectionNameById.get(collection.parent_id) ?? null)
+    : null;
 
 const scoreInstrumentsByScore = new Map<string, Set<string>>();
 for (const row of scoreInstrumentRows) {
@@ -1757,7 +1878,7 @@ const tabLinkBase =
               <section class="mt-6 space-y-4">
                 <form
                   method="post"
-                  class="grid gap-3 rounded-lg border border-border bg-card p-4 dark:border-[#242429] dark:bg-[#141417] sm:grid-cols-[1fr_auto] sm:items-end"
+                  class="grid gap-3 rounded-lg border border-border bg-card p-4 dark:border-[#242429] dark:bg-[#141417] sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] sm:items-end"
                 >
                   <input
                     type="hidden"
@@ -1785,6 +1906,27 @@ const tabLinkBase =
                       El enlace público usará un slug generado automáticamente.
                     </p>
                   </div>
+                  <div class="space-y-1.5">
+                    <label
+                      for="collection-parent"
+                      class="text-sm font-medium"
+                    >
+                      Carpeta padre (opcional)
+                    </label>
+                    <select
+                      id="collection-parent"
+                      name="parent_id"
+                      class={selectClass}
+                    >
+                      <option value="">Ninguna (carpeta principal)</option>
+                      {rootCollections.map((root) => (
+                        <option value={root.id}>{root.name}</option>
+                      ))}
+                    </select>
+                    <p class="text-xs text-muted-foreground">
+                      Déjalo vacío para crear una carpeta principal.
+                    </p>
+                  </div>
                   <button
                     type="submit"
                     class={buttonVariants({ size: "sm" })}
@@ -1803,23 +1945,39 @@ const tabLinkBase =
                   </p>
                 )}
 
-                {collectionViews.length === 0 ? (
+                {orderedCollectionViews.length === 0 ? (
                   <p
                     class="rounded-lg border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground dark:border-[#242429] dark:bg-[#141417] dark:text-[#A1A1AA]"
                   >
                     Todavía no hay colecciones. Crea la primera arriba.
                   </p>
                 ) : (
-                  collectionViews.map((collection) => (
+                  orderedCollectionViews.map((collection) => (
                     <article
                       class="rounded-lg border border-border bg-card dark:border-[#242429] dark:bg-[#141417]"
                     >
+                      {collectionParentName(collection) && (
+                        <div
+                          class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground dark:border-[#242429] dark:text-[#A1A1AA]"
+                        >
+                          <span>{collectionParentName(collection)}</span>
+                          <span aria-hidden="true">/</span>
+                          <span class="text-foreground dark:text-[#F4F4F6]">
+                            {collection.name}
+                          </span>
+                          <span
+                            class="rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] normal-case tracking-normal dark:border-[#2E2E35] dark:bg-[#1C1C21]"
+                          >
+                            Subcarpeta
+                          </span>
+                        </div>
+                      )}
                       <div
                         class="flex flex-col gap-3 border-b p-4 dark:border-[#242429] lg:flex-row lg:items-end lg:justify-between"
                       >
                         <form
                           method="post"
-                          class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-end"
+                          class="flex flex-1 flex-col gap-2 lg:flex-row lg:items-end"
                         >
                           <input
                             type="hidden"
@@ -1859,11 +2017,49 @@ const tabLinkBase =
                               </code>
                             </p>
                           </div>
+                          <div class="space-y-1.5 lg:w-56">
+                            <label
+                              for={`collection-parent-${collection.id}`}
+                              class="text-sm font-medium"
+                            >
+                              Carpeta padre (opcional)
+                            </label>
+                            <select
+                              id={`collection-parent-${collection.id}`}
+                              name="parent_id"
+                              class={selectClass}
+                              disabled={hasChildCollections(collection.id)}
+                            >
+                              <option value="">
+                                Ninguna (carpeta principal)
+                              </option>
+                              {rootCollections
+                                .filter(
+                                  (option) => option.id !== collection.id,
+                                )
+                                .map((option) => (
+                                  <option
+                                    value={option.id}
+                                    selected={
+                                      collection.parent_id === option.id
+                                    }
+                                  >
+                                    {option.name}
+                                  </option>
+                                ))}
+                            </select>
+                            {hasChildCollections(collection.id) && (
+                              <p class="text-xs text-muted-foreground">
+                                Contiene subcarpetas; no puede moverse dentro
+                                de otra.
+                              </p>
+                            )}
+                          </div>
                           <button
                             type="submit"
                             class={buttonVariants({ size: "sm" })}
                           >
-                            Renombrar
+                            Guardar
                           </button>
                         </form>
 

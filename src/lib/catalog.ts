@@ -39,7 +39,7 @@ export async function getCollections(
   const supabase = client ?? getSupabase();
   const { data, error } = await supabase
     .from("collections")
-    .select("id,name,slug")
+    .select("id,name,slug,parent_id")
     .order("name", { ascending: true });
 
   if (error) {

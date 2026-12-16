@@ -67,6 +67,8 @@ const hasActiveSession = Boolean(
   auth?.user && isActiveProfile(auth?.profile ?? null),
 );
 
+const rootCollections = collections.filter((collection) => !collection.parent_id);
+
 const dateFormat = new Intl.DateTimeFormat("es", {
   day: "2-digit",
   month: "short",
@@ -140,7 +142,7 @@ const dateFormat = new Intl.DateTimeFormat("es", {
                   Colecciones
                 </dt>
                 <dd class="mt-0.5 font-display text-2xl font-bold tabular-nums text-foreground">
-                  {String(collections.length).padStart(2, "0")}
+                  {String(rootCollections.length).padStart(2, "0")}
                 </dd>
               </div>
               <div>
@@ -230,7 +232,7 @@ const dateFormat = new Intl.DateTimeFormat("es", {
           </a>
         </div>
         {
-          collections.length === 0 ? (
+          rootCollections.length === 0 ? (
             <p class="rounded-xl border border-border bg-muted px-4 py-5 text-sm text-muted-foreground">
               No hay colecciones creadas todavía.
             </p>
@@ -239,7 +241,7 @@ const dateFormat = new Intl.DateTimeFormat("es", {
               aria-label="Colecciones del archivo"
               class="flex gap-3 overflow-x-auto pb-2"
             >
-              {collections.map((collection) => (
+              {rootCollections.map((collection) => (
                 <a
                   href={`/catalogo?collection=${encodeURIComponent(collection.slug)}`}
                   class="group flex min-w-[11rem] shrink-0 flex-col gap-3 rounded-xl border border-border bg-muted p-4 transition-colors duration-150 hover:border-foreground hover:bg-card"

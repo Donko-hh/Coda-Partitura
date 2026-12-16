@@ -41,10 +41,21 @@ const isCurrentPath = (href: string) => {
   return pathname === href || pathname.startsWith(`${href}/`);
 };
 
-const navLinkClass = (href: string) => {
-  const isCurrent = isCurrentPath(href);
+const selectedCollection = (
+  Astro.url.searchParams.get("collection") ?? ""
+)
+  .trim()
+  .toLowerCase();
+
+const isHimnarioActive =
+  pathname === "/catalogo" &&
+  (selectedCollection === "himnario" ||
+    selectedCollection.startsWith("himnario-"));
+const isCatalogoActive = isCurrentPath("/catalogo") && !isHimnarioActive;
+
+const navLinkClass = (href: string, isCurrent = isCurrentPath(href)) => {
   return [
-    "whitespace-nowrap rounded px-2 py-1 text-[13px] font-medium transition-colors duration-150",
+    "shrink-0 whitespace-nowrap rounded px-2 py-1 text-[13px] font-medium transition-colors duration-150",
     isCurrent
       ? "bg-muted text-foreground shadow-[inset_0_-2px_0_currentColor]"
       : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -116,10 +127,20 @@ const adminLinkClass = () => {
       </a>
       <a
         href="/catalogo"
-        class={navLinkClass("/catalogo")}
-        aria-current={isCurrentPath("/catalogo") ? "page" : undefined}
+        class={navLinkClass("/catalogo", isCatalogoActive)}
+        aria-current={isCatalogoActive ? "page" : undefined}
       >
         Catálogo
+      </a>
+      <a
+        href="/catalogo?collection=himnario"
+        class={navLinkClass(
+          "/catalogo?collection=himnario",
+          isHimnarioActive,
+        )}
+        aria-current={isHimnarioActive ? "page" : undefined}
+      >
+        Himnario Pentecostal
       </a>
       <a
         href="/colaboradores"
