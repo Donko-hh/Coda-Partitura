@@ -86,6 +86,69 @@ export async function getInstrumentTags(): Promise<Tag[]> {
   return [...tags].sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
+export type RecentScore = {
+  id: string;
+  display_name: string;
+  created_at: string;
+  composer: string | null;
+  instruments: string[];
+};
+
+export async function getRecentScores(limit = 6): Promise<RecentScore[]> {
+  const { data, error } = await getSupabase()
+    .from("scores")
+    .select(
+      "id,display_name,created_at,songs(title,composer),score_tags(tags(name,tag_categories(slug)))",
+    )
+    .eq("status", "published")
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    logSupabaseError("No se pudieron cargar las partituras recientes", error);
+    return [];
+  }
+
+  type ScoreTagRow = {
+    tags: {
+      name: string;
+      tag_categories: { slug: string } | null;
+    } | null;
+  };
+
+  type ScoreRow = {
+    id: string;
+    display_name: string;
+    created_at: string;
+    songs:
+      | { title: string; composer: string | null }
+      | { title: string; composer: string | null }[]
+      | null;
+    score_tags?: ScoreTagRow[] | null;
+  };
+
+  return ((data ?? []) as unknown as ScoreRow[]).map((row) => {
+    const song = Array.isArray(row.songs) ? (row.songs[0] ?? null) : row.songs;
+    const instruments = (row.score_tags ?? [])
+      .map((item) => item.tags)
+      .filter(
+        (tag): tag is NonNullable<ScoreTagRow["tags"]> =>
+          tag !== null && tag.tag_categories?.slug === INSTRUMENT_CATEGORY_SLUG,
+      )
+      .map((tag) => tag.name)
+      .sort((a, b) => a.localeCompare(b, "es"));
+
+    return {
+      id: row.id,
+      display_name: row.display_name,
+      created_at: row.created_at,
+      composer: song?.composer ?? null,
+      instruments,
+    };
+  });
+}
+
 export async function getScoreById(id: string): Promise<ScoreDetail | null> {
   const { data, error } = await getSupabase()
     .from("scores")

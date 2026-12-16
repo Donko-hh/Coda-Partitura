@@ -1,4 +1,5 @@
 ---
+import SiteHeader from "@/components/SiteHeader.astro";
 import { buttonVariants } from "@/components/ui/button";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
@@ -1309,65 +1310,14 @@ const tabLinkBase =
   title="Panel Admin · Coda"
   description="Panel de administración del catálogo de Coda."
 >
-  <div class="min-h-screen bg-[#FAFAFA]">
-    <header class="border-b border-[#E4E4E7] bg-[#09090B] text-white">
-      <div
-        class="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
-      >
-        <div class="flex items-center gap-2.5">
-          <a
-            href="/"
-            class="font-display text-lg font-bold tracking-[-0.02em] text-white"
-          >
-            CODA
-          </a>
-          <span
-            class="inline-flex items-center rounded border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-white"
-          >
-            Admin
-          </span>
-        </div>
+  <SiteHeader auth={auth} sticky />
 
-        <nav
-          aria-label="Accesos rápidos del panel"
-          class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
-        >
-          <a
-            href="/"
-            class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
-          >
-            Catálogo
-          </a>
-          <a
-            href="/subir"
-            class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
-          >
-            Subir partitura
-          </a>
-          <a
-            href="/admin/invitar"
-            class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
-          >
-            Invitar usuario
-          </a>
-          <form action="/api/auth/logout" method="post">
-            <button
-              type="submit"
-              class="text-slate-300 underline-offset-4 hover:text-white hover:underline"
-            >
-              Cerrar sesión
-            </button>
-          </form>
-        </nav>
-      </div>
-    </header>
-
-    <div
-      class="w-full px-4 py-6 sm:px-6 md:grid md:grid-cols-[230px_minmax(0,1fr)] md:gap-6"
+  <div
+    class="w-full flex-1 px-4 py-6 sm:px-6 md:grid md:grid-cols-[230px_minmax(0,1fr)] md:gap-6"
+  >
+    <aside
+      class="rounded-md border border-[#E4E4E7] bg-[#09090B] p-2.5 text-white md:sticky md:top-[76px] md:self-start"
     >
-      <aside
-        class="rounded-md border border-[#E4E4E7] bg-[#09090B] p-2.5 text-white md:sticky md:top-4 md:self-start"
-      >
         <p
           class="hidden px-3 pb-2 pt-1.5 text-[0.65rem] font-medium uppercase tracking-[0.18em] text-[#faf8f3]/55 md:block"
         >
@@ -2704,7 +2654,6 @@ const tabLinkBase =
           </>
         )}
       </main>
-    </div>
   </div>
 </BaseLayout>
 

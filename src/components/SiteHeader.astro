@@ -36,12 +36,28 @@ const canUpload =
 const isAdmin = active && profile?.role === "admin";
 const pathname = Astro.url.pathname;
 
+const isCurrentPath = (href: string) => {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+};
+
 const navLinkClass = (href: string) => {
-  const isCurrent =
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isCurrent = isCurrentPath(href);
   return [
-    "whitespace-nowrap text-[13px] font-medium transition-colors duration-150",
-    isCurrent ? "text-[#09090B]" : "text-[#52525B] hover:text-[#09090B]",
+    "whitespace-nowrap rounded px-2 py-1 text-[13px] font-medium transition-colors duration-150",
+    isCurrent
+      ? "bg-[#F4F4F5] text-[#09090B] shadow-[inset_0_-2px_0_#09090B]"
+      : "text-[#52525B] hover:bg-[#FAFAFA] hover:text-[#09090B]",
+  ].join(" ");
+};
+
+const adminLinkClass = () => {
+  const isCurrent = isCurrentPath("/admin");
+  return [
+    "whitespace-nowrap rounded border px-2 py-1 font-mono text-[11px] font-medium transition-colors duration-150",
+    isCurrent
+      ? "border-[#18181B] bg-[#18181B] text-white"
+      : "border-[#E4E4E7] bg-[#FAFAFA] text-[#09090B] hover:border-[#09090B]",
   ].join(" ");
 };
 ---
@@ -89,21 +105,45 @@ const navLinkClass = (href: string) => {
       class="flex items-center gap-3 overflow-x-auto sm:gap-5"
       aria-label="Navegación principal"
     >
-      <a href="/" class={navLinkClass("/")}>Inicio</a>
-      <a href="/catalogo" class={navLinkClass("/catalogo")}>Catálogo</a>
-      <a href="/colaboradores" class={navLinkClass("/colaboradores")}>
+      <a
+        href="/"
+        class={navLinkClass("/")}
+        aria-current={isCurrentPath("/") ? "page" : undefined}
+      >
+        Inicio
+      </a>
+      <a
+        href="/catalogo"
+        class={navLinkClass("/catalogo")}
+        aria-current={isCurrentPath("/catalogo") ? "page" : undefined}
+      >
+        Catálogo
+      </a>
+      <a
+        href="/colaboradores"
+        class={navLinkClass("/colaboradores")}
+        aria-current={isCurrentPath("/colaboradores") ? "page" : undefined}
+      >
         Colaboradores
       </a>
       {
         active && (
-          <a href="/mis-carpetas" class={navLinkClass("/mis-carpetas")}>
+          <a
+            href="/mis-carpetas"
+            class={navLinkClass("/mis-carpetas")}
+            aria-current={isCurrentPath("/mis-carpetas") ? "page" : undefined}
+          >
             Mis carpetas
           </a>
         )
       }
       {
         canUpload && (
-          <a href="/subir" class={navLinkClass("/subir")}>
+          <a
+            href="/subir"
+            class={navLinkClass("/subir")}
+            aria-current={isCurrentPath("/subir") ? "page" : undefined}
+          >
             Subir
           </a>
         )
@@ -112,7 +152,8 @@ const navLinkClass = (href: string) => {
         isAdmin && (
           <a
             href="/admin"
-            class="whitespace-nowrap rounded border border-[#E4E4E7] bg-[#FAFAFA] px-2 py-1 font-mono text-[11px] font-medium text-[#09090B] transition-colors duration-150 hover:border-[#09090B]"
+            class={adminLinkClass()}
+            aria-current={isCurrentPath("/admin") ? "page" : undefined}
           >
             Admin
           </a>
@@ -123,7 +164,7 @@ const navLinkClass = (href: string) => {
           <form action="/api/auth/logout" method="post" class="shrink-0">
             <button
               type="submit"
-              class="whitespace-nowrap text-[13px] font-medium text-[#52525B] transition-colors duration-150 hover:text-[#09090B]"
+              class="whitespace-nowrap rounded px-2 py-1 text-[13px] font-medium text-[#52525B] transition-colors duration-150 hover:bg-[#FAFAFA] hover:text-[#09090B]"
             >
               Salir
             </button>

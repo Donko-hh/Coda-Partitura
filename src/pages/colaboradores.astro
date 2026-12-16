@@ -30,6 +30,13 @@ try {
   logSupabaseError("No se pudieron cargar los colaboradores", error);
   loadError = true;
 }
+
+const initials = (name: string) => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const letters = parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "");
+  return letters.join("") || "?";
+};
 ---
 
 <BaseLayout
@@ -38,15 +45,31 @@ try {
 >
   <SiteHeader />
 
-  <main id="contenido" class="mx-auto max-w-2xl px-4 py-12 sm:px-6">
-    <div class="border-b border-border pb-5">
-      <h1 class="font-display text-3xl font-normal tracking-[-0.02em] text-foreground sm:text-4xl">
-        Colaboradores
-      </h1>
-      <p class="mt-2.5 text-sm text-muted-foreground sm:text-base">
-        Iglesias y congregaciones que comparten partituras para este catálogo.
-      </p>
-    </div>
+  <main
+    id="contenido"
+    class="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14"
+  >
+    <header
+      class="flex flex-col gap-4 border-b border-[#E4E4E7] pb-6 sm:flex-row sm:items-end sm:justify-between"
+    >
+      <div>
+        <p class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#1D4ED8]">
+          Comunidad · Archivo Coda
+        </p>
+        <h1 class="mt-1.5 font-display text-3xl font-bold tracking-[-0.02em] text-[#09090B] sm:text-4xl">
+          Colaboradores
+        </h1>
+        <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#52525B] sm:text-base">
+          Iglesias y congregaciones que comparten partituras para este catálogo.
+        </p>
+      </div>
+      {!loadError && collaborators.length > 0 && (
+        <span class="font-mono text-xs text-[#52525B]">
+          {String(collaborators.length).padStart(2, "0")}{" "}
+          {collaborators.length === 1 ? "COLABORADOR" : "COLABORADORES"}
+        </span>
+      )}
+    </header>
 
     {
       loadError ? (
@@ -57,22 +80,34 @@ try {
           No se pudieron cargar los colaboradores.
         </p>
       ) : collaborators.length === 0 ? (
-        <p class="mt-8 rounded-lg border border-dashed border-border bg-card px-5 py-8 text-sm text-muted-foreground">
+        <p class="mt-8 rounded-lg border border-dashed border-[#E4E4E7] bg-white px-5 py-10 text-sm text-[#52525B]">
           Aún no hay colaboradores publicados.
         </p>
       ) : (
-        <ul class="mt-8 divide-y divide-border rounded-lg border border-border bg-card">
+        <ul class="mt-8 grid gap-4 md:grid-cols-2">
           {collaborators.map((collaborator) => (
-            <li class="px-5 py-4">
-              <p class="font-medium text-foreground">{collaborator.name}</p>
-              <p class="mt-0.5 text-sm text-muted-foreground">
-                {collaborator.church}
-              </p>
-              {collaborator.comment && (
-                <p class="mt-1.5 text-xs text-muted-foreground">
-                  {collaborator.comment}
-                </p>
-              )}
+            <li class="flex gap-4 rounded-lg border border-[#E4E4E7] bg-white p-5 transition-colors duration-150 hover:border-[#09090B]/30 sm:p-6">
+              <span
+                aria-hidden="true"
+                class="flex size-12 shrink-0 items-center justify-center rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] font-display text-sm font-bold tracking-[0.02em] text-[#09090B]"
+              >
+                {initials(collaborator.name)}
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-display text-lg font-semibold tracking-[-0.01em] text-[#09090B]">
+                    {collaborator.name}
+                  </h2>
+                  <span class="inline-flex items-center rounded-full border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#52525B]">
+                    {collaborator.church}
+                  </span>
+                </div>
+                {collaborator.comment && (
+                  <p class="mt-2.5 text-sm leading-relaxed text-[#52525B]">
+                    {collaborator.comment}
+                  </p>
+                )}
+              </div>
             </li>
           ))}
         </ul>
