@@ -4,6 +4,7 @@ import {
   isActiveProfile,
   type AuthContext,
 } from "@/lib/auth";
+import { getCollections } from "@/lib/catalog";
 import { logSupabaseError } from "@/lib/supabase";
 
 interface Props {
@@ -41,23 +42,76 @@ const isCurrentPath = (href: string) => {
   return pathname === href || pathname.startsWith(`${href}/`);
 };
 
+const PUBLIC_NAV_ITEMS = [
+  { href: "/", label: "Inicio" },
+  { href: "/catalogo", label: "Catálogo" },
+  {
+    href: "/catalogo?collection=himnario",
+    label: "Himnario Pentecostal",
+  },
+  { href: "/colaboradores", label: "Colaboradores" },
+] as const;
+
 const selectedCollection = (
   Astro.url.searchParams.get("collection") ?? ""
-)
-  .trim()
-  .toLowerCase();
+).trim();
+const normalizedCollection = selectedCollection.toLowerCase();
+const isCatalogoPath =
+  pathname === "/catalogo" || pathname === "/catalogo/";
+
+let isHimnarioSubfolder = false;
+
+if (
+  isCatalogoPath &&
+  normalizedCollection &&
+  normalizedCollection !== "himnario"
+) {
+  try {
+    const collections = await getCollections();
+    const currentCollection = collections.find(
+      (collection) =>
+        collection.slug === normalizedCollection ||
+        collection.id === selectedCollection,
+    );
+
+    if (currentCollection?.parent_id) {
+      const parentCollection = collections.find(
+        (collection) => collection.id === currentCollection.parent_id,
+      );
+      isHimnarioSubfolder = parentCollection?.slug === "himnario";
+    }
+  } catch (error) {
+    logSupabaseError(
+      "No se pudo comprobar la colección activa",
+      error,
+    );
+  }
+}
 
 const isHimnarioActive =
-  pathname === "/catalogo" &&
-  (selectedCollection === "himnario" ||
-    selectedCollection.startsWith("himnario-"));
-const isCatalogoActive = isCurrentPath("/catalogo") && !isHimnarioActive;
+  isCatalogoPath &&
+  (normalizedCollection === "himnario" || isHimnarioSubfolder);
+const isCatalogoActive = isCatalogoPath && !isHimnarioActive;
 
-const navLinkClass = (href: string, isCurrent = isCurrentPath(href)) => {
+const publicNavItems = PUBLIC_NAV_ITEMS.map((item) => {
+  let isActive = false;
+
+  if (item.href === "/catalogo") {
+    isActive = isCatalogoActive;
+  } else if (item.href === "/catalogo?collection=himnario") {
+    isActive = isHimnarioActive;
+  } else {
+    isActive = isCurrentPath(item.href);
+  }
+
+  return { ...item, isActive };
+});
+
+const navLinkClass = (isActive: boolean) => {
   return [
     "shrink-0 whitespace-nowrap rounded px-2 py-1 text-[13px] font-medium transition-colors duration-150",
-    isCurrent
-      ? "bg-muted text-foreground shadow-[inset_0_-2px_0_currentColor]"
+    isActive
+      ? "bg-[#111113] text-white dark:bg-[#F4F4F6] dark:text-[#0B0B0D]"
       : "text-muted-foreground hover:bg-muted hover:text-foreground",
   ].join(" ");
 };
@@ -65,9 +119,9 @@ const navLinkClass = (href: string, isCurrent = isCurrentPath(href)) => {
 const adminLinkClass = () => {
   const isCurrent = isCurrentPath("/admin");
   return [
-    "whitespace-nowrap rounded border px-2 py-1 font-mono text-[11px] font-medium transition-colors duration-150",
+    "shrink-0 whitespace-nowrap rounded border px-2 py-1 font-mono text-[11px] font-medium transition-colors duration-150",
     isCurrent
-      ? "border-primary bg-primary text-primary-foreground"
+      ? "border-transparent bg-[#111113] text-white dark:bg-[#F4F4F6] dark:text-[#0B0B0D]"
       : "border-border bg-muted text-foreground hover:border-foreground",
   ].join(" ");
 };
@@ -115,45 +169,23 @@ const adminLinkClass = () => {
     </a>
 
     <nav
-      class="flex items-center gap-3 overflow-x-auto sm:gap-5"
+      class="flex min-w-0 items-center gap-3 overflow-x-auto sm:gap-5"
       aria-label="Navegación principal"
     >
-      <a
-        href="/"
-        class={navLinkClass("/")}
-        aria-current={isCurrentPath("/") ? "page" : undefined}
-      >
-        Inicio
-      </a>
-      <a
-        href="/catalogo"
-        class={navLinkClass("/catalogo", isCatalogoActive)}
-        aria-current={isCatalogoActive ? "page" : undefined}
-      >
-        Catálogo
-      </a>
-      <a
-        href="/catalogo?collection=himnario"
-        class={navLinkClass(
-          "/catalogo?collection=himnario",
-          isHimnarioActive,
-        )}
-        aria-current={isHimnarioActive ? "page" : undefined}
-      >
-        Himnario Pentecostal
-      </a>
-      <a
-        href="/colaboradores"
-        class={navLinkClass("/colaboradores")}
-        aria-current={isCurrentPath("/colaboradores") ? "page" : undefined}
-      >
-        Colaboradores
-      </a>
+      {publicNavItems.map((item) => (
+        <a
+          href={item.href}
+          class={navLinkClass(item.isActive)}
+          aria-current={item.isActive ? "page" : undefined}
+        >
+          {item.label}
+        </a>
+      ))}
       {
         active && (
           <a
             href="/mis-carpetas"
-            class={navLinkClass("/mis-carpetas")}
+            class={navLinkClass(isCurrentPath("/mis-carpetas"))}
             aria-current={isCurrentPath("/mis-carpetas") ? "page" : undefined}
           >
             Mis carpetas
@@ -164,7 +196,7 @@ const adminLinkClass = () => {
         canUpload && (
           <a
             href="/subir"
-            class={navLinkClass("/subir")}
+            class={navLinkClass(isCurrentPath("/subir"))}
             aria-current={isCurrentPath("/subir") ? "page" : undefined}
           >
             Subir

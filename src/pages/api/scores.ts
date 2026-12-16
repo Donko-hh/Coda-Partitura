@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 
+import { detectInstrumentTagIds } from "@/lib/auto-tags";
 import { getAuth, isActiveProfile, isSameOrigin } from "@/lib/auth";
 import { isUuid } from "@/lib/params";
 import { logSupabaseError } from "@/lib/supabase";
@@ -95,6 +96,23 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     return json({ error: "Selecciona al menos un archivo PDF." }, 400);
   }
 
+  const { data: tagRows, error: tagsError } = await supabase
+    .from("tags")
+    .select("id,name");
+
+  if (tagsError) {
+    logSupabaseError("No se pudieron consultar las etiquetas", tagsError);
+  }
+
+  const availableTags = (
+    (tagRows as { id: string | number; name: string }[] | null) ?? []
+  ).filter(
+    (tag) =>
+      tag &&
+      (typeof tag.id === "string" || typeof tag.id === "number") &&
+      typeof tag.name === "string",
+  );
+
   const results: UploadResult[] = [];
 
   for (const file of files) {
@@ -128,6 +146,18 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       continue;
     }
 
+    const autoTagIds = detectInstrumentTagIds(
+      pdf.originalFilename,
+      displayName,
+      availableTags,
+    );
+    const tagIds = [
+      ...new Set([
+        ...instrumentTagIds,
+        ...autoTagIds.map((id) => String(id)),
+      ]),
+    ];
+
     const { data, error } = await supabase.rpc("create_score_with_tags", {
       p_song_title: displayName,
       p_composer: null,
@@ -137,7 +167,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       p_sha256: pdf.sha256,
       p_size_bytes: pdf.size,
       p_original_filename: pdf.originalFilename,
-      p_tag_ids: instrumentTagIds,
+      p_tag_ids: tagIds,
       p_new_tags: [],
       p_new_tag_category: null,
     });
