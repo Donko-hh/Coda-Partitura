@@ -82,261 +82,270 @@ const dateFormat = new Intl.DateTimeFormat("es", {
 >
   <SiteHeader auth={auth} sticky />
 
-  <main id="contenido" class="w-full flex-1 bg-background">
-    <div class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-      <!-- Hero: propuesta directa + búsqueda -->
-      <section class="overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-muted via-card to-muted">
-        <div class="grid gap-8 p-6 sm:p-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
-          <div>
-            <p class="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-technical">
-              <span class="size-1.5 rounded-full bg-technical"></span>
-              Archivo digital · PDF
-            </p>
-            <h1 class="mt-4 max-w-2xl font-display text-3xl font-bold leading-[1.08] tracking-[-0.03em] text-foreground sm:text-5xl">
-              Tu repertorio listo para el atril, desde cualquier pantalla.
-            </h1>
-            <p class="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Coda es el archivo digital de partituras listo para abrir en el
-              atril desde celular, tablet o PC en ensayos y servicios.
-              Repertorio compartido, ordenado por instrumento y siempre a mano.
-            </p>
+  <main
+    id="contenido"
+    class="w-full flex-1 bg-[#F8F8F7] text-zinc-950 [font-family:Plus_Jakarta_Sans,ui-sans-serif,system-ui,sans-serif] dark:bg-[#0F0F10] dark:text-zinc-50"
+  >
+    <div
+      class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16"
+    >
+      <section class="grid gap-8 lg:grid-cols-12 lg:items-center">
+        <div class="lg:col-span-7">
+          <p
+            class="inline-flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400"
+          >
+            <span class="size-2 rounded-[2px] bg-[#EA580C]"></span>
+            Coda · Archivo de partituras
+          </p>
+          <h1
+            class="mt-4 max-w-[16ch] [font-family:inherit] text-4xl font-bold leading-[1.05] tracking-tight text-zinc-950 sm:text-5xl dark:text-zinc-50"
+          >
+            Tu repertorio, listo para el ensayo y el atril.
+          </h1>
+          <p
+            class="mt-4 max-w-[54ch] text-base leading-relaxed text-zinc-600 dark:text-zinc-400"
+          >
+            Busca por título, arreglo o instrumento y abre la partitura en el
+            atril. Repertorio para ensayos y servicios desde cualquier
+            dispositivo.
+          </p>
 
-            <div class="mt-7 flex flex-wrap items-center gap-3">
-              <a
-                href="/catalogo"
-                class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
-              >
-                <span>Ver todas las partituras</span>
-                <span aria-hidden="true">→</span>
-              </a>
-              {
-                hasActiveSession ? (
-                  <a
-                    href="/mis-carpetas"
-                    class="inline-flex h-11 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors duration-150 hover:border-foreground hover:bg-muted"
-                  >
-                    Mis carpetas
-                  </a>
-                ) : (
-                  <a
-                    href="/login"
-                    class="inline-flex h-11 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors duration-150 hover:border-foreground hover:bg-muted"
-                  >
-                    Iniciar sesión
-                  </a>
-                )
-              }
-            </div>
-
-            <dl class="mt-8 flex flex-wrap gap-x-8 gap-y-3">
-              <div>
-                <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
-                  Instrumentos
-                </dt>
-                <dd class="mt-0.5 font-display text-2xl font-bold tabular-nums text-foreground">
-                  {String(instruments.length).padStart(2, "0")}
-                </dd>
-              </div>
-              <div>
-                <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
-                  Colecciones
-                </dt>
-                <dd class="mt-0.5 font-display text-2xl font-bold tabular-nums text-foreground">
-                  {String(rootCollections.length).padStart(2, "0")}
-                </dd>
-              </div>
-              <div>
-                <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
-                  Novedades
-                </dt>
-                <dd class="mt-0.5 font-display text-2xl font-bold tabular-nums text-foreground">
-                  {String(recentScores.length).padStart(2, "0")}
-                </dd>
-              </div>
-            </dl>
+          <div class="mt-7 flex flex-wrap items-center gap-3">
+            <a
+              href="/catalogo"
+              class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-[#EA580C] px-6 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C2410C]"
+            >
+              <span>Explorar catálogo</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            {
+              hasActiveSession ? (
+                <a
+                  href="/mis-carpetas"
+                  class="inline-flex h-12 items-center rounded-lg border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-900 transition-colors duration-150 hover:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600"
+                >
+                  Mis carpetas
+                </a>
+              ) : (
+                <a
+                  href="/login"
+                  class="inline-flex h-12 items-center rounded-lg border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-900 transition-colors duration-150 hover:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-600"
+                >
+                  Iniciar sesión
+                </a>
+              )
+            }
           </div>
 
-          <div class="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
-            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-              Buscador rápido
-            </p>
-            <form
-              method="get"
-              action="/catalogo"
-              role="search"
-              class="mt-3"
-            >
+          <form
+            method="get"
+            action="/catalogo"
+            role="search"
+            class="mt-5 flex max-w-xl flex-col gap-2 sm:flex-row"
+          >
+            <div class="relative flex-1">
               <label for="home-search" class="sr-only">
                 Buscar partituras en el catálogo
               </label>
-              <div class="relative flex items-center">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
+              <input
+                id="home-search"
+                name="q"
+                type="search"
+                placeholder="Buscar por título, arreglo o compositor"
+                autocomplete="off"
+                enterkeyhint="search"
+                class="h-12 w-full rounded-lg border border-zinc-300 bg-white px-4 pr-10 text-sm text-zinc-950 outline-none transition-colors duration-150 placeholder:text-zinc-500 focus:border-[#EA580C] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-[#EA580C]"
+              />
+              <kbd
+                aria-hidden="true"
+                class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
+              >
+                /
+              </kbd>
+            </div>
+            <button
+              type="submit"
+              class="inline-flex h-12 items-center justify-center rounded-lg border border-zinc-300 bg-zinc-100 px-5 text-sm font-medium text-zinc-900 transition-colors duration-150 hover:bg-zinc-200 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            >
+              Buscar
+            </button>
+          </form>
+
+          <dl
+            class="mt-5 flex flex-wrap gap-x-6 gap-y-1 font-mono text-xs text-zinc-500 dark:text-zinc-400"
+          >
+            <div class="flex gap-1.5">
+              <dt>Instrumentos</dt>
+              <dd class="text-zinc-900 dark:text-zinc-100">
+                {String(instruments.length).padStart(2, "0")}
+              </dd>
+            </div>
+            <div class="flex gap-1.5">
+              <dt>Colecciones</dt>
+              <dd class="text-zinc-900 dark:text-zinc-100">
+                {String(rootCollections.length).padStart(2, "0")}
+              </dd>
+            </div>
+            <div class="flex gap-1.5">
+              <dt>Recientes</dt>
+              <dd class="text-zinc-900 dark:text-zinc-100">
+                {String(recentScores.length).padStart(2, "0")}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div
+            class="rounded-xl border border-zinc-300 bg-zinc-100 p-3 dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            <div
+              class="rounded-lg border border-[#27272A] bg-[#111113] p-5 text-zinc-100"
+            >
+              <div class="flex items-center justify-between gap-4">
+                <span class="font-mono text-[11px] text-zinc-500">
+                  Vista previa de Atril
+                </span>
+                <span
+                  class="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-400"
                 >
-                  <circle cx="11" cy="11" r="7"></circle>
-                  <path d="m20 20-3.5-3.5"></path>
-                </svg>
-                <input
-                  id="home-search"
-                  name="q"
-                  type="search"
-                  placeholder="Título, arreglo o compositor..."
-                  autocomplete="off"
-                  enterkeyhint="search"
-                  class="h-11 w-full rounded-lg border border-border bg-muted pl-10 pr-24 text-sm text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground focus:border-foreground focus:bg-card"
-                />
-                <div class="absolute right-2 flex items-center gap-1.5">
-                  <kbd
-                    aria-hidden="true"
-                    class="hidden rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline-block"
-                  >
-                    /
-                  </kbd>
-                  <button
-                    type="submit"
-                    class="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
-                  >
-                    Buscar
-                  </button>
-                </div>
+                  <span class="size-1.5 rounded-full bg-emerald-400"></span>
+                  Pantalla activa
+                </span>
               </div>
-            </form>
-            <p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-              Escribe y pulsa Enter para ver coincidencias en el catálogo.
-            </p>
+
+              <div class="mt-8 flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                  <p class="font-mono text-xs text-zinc-500">
+                    Himnario Pentecostal
+                  </p>
+                  <p class="mt-1 text-2xl font-bold tracking-tight text-white">
+                    085 Firmes y Adelante
+                  </p>
+                </div>
+                <span
+                  class="shrink-0 rounded-md border border-[#27272A] bg-[#18181B] px-2 py-1 font-mono text-[11px] text-zinc-400"
+                >
+                  PDF
+                </span>
+              </div>
+
+              <div class="mt-5 flex flex-wrap gap-1.5">
+                <span
+                  class="inline-block rounded-md border border-blue-400/30 bg-blue-400/10 px-2 py-0.5 text-xs text-blue-300"
+                >
+                  Piano
+                </span>
+                <span
+                  class="inline-block rounded-md border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-xs text-emerald-300"
+                >
+                  Guitarra
+                </span>
+                <span
+                  class="inline-block rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-xs text-amber-300"
+                >
+                  Bajo
+                </span>
+                <span
+                  class="inline-block rounded-md border border-fuchsia-400/30 bg-fuchsia-400/10 px-2 py-0.5 text-xs text-fuchsia-300"
+                >
+                  Vientos
+                </span>
+              </div>
+
+              <div class="mt-6 border-t border-[#27272A] pt-4">
+                <div
+                  class="flex items-center justify-between font-mono text-[11px] text-zinc-500"
+                >
+                  <span>Página 1 / 3</span>
+                  <span>Modo atril</span>
+                </div>
+                <a
+                  href="/catalogo?collection=himnario"
+                  class="mt-4 flex h-11 w-full items-center justify-between rounded-lg bg-[#EA580C] px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#C2410C]"
+                >
+                  <span>Abrir Himnario</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Tira compacta de colecciones -->
-      <section class="mt-10">
-        <div class="mb-4 flex items-end justify-between gap-3">
+      <section class="mt-16 sm:mt-20">
+        <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 class="font-display text-xl font-bold tracking-[-0.015em] text-foreground">
+            <h2
+              class="[font-family:inherit] text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50"
+            >
               Colecciones
             </h2>
-            <p class="mt-1 text-sm text-muted-foreground">
-              Carpetas del archivo para entrar directo.
+            <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Módulos del archivo para entrar directo al repertorio.
             </p>
           </div>
           <a
             href="/catalogo"
-            class="whitespace-nowrap font-mono text-xs font-medium text-technical transition-colors duration-150 hover:underline"
+            class="text-sm font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors duration-150 hover:text-[#EA580C] dark:text-zinc-400 dark:decoration-zinc-700 dark:hover:text-[#EA580C]"
           >
             Ver todo ↗
           </a>
         </div>
+
         {
           rootCollections.length === 0 ? (
-            <p class="rounded-xl border border-border bg-muted px-4 py-5 text-sm text-muted-foreground">
+            <p class="mt-6 rounded-lg border border-zinc-300 bg-white px-5 py-8 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
               No hay colecciones creadas todavía.
             </p>
           ) : (
-            <nav
-              aria-label="Colecciones del archivo"
-              class="flex gap-3 overflow-x-auto pb-2"
-            >
-              {rootCollections.map((collection) => (
-                <a
-                  href={`/catalogo?collection=${encodeURIComponent(collection.slug)}`}
-                  class="group flex min-w-[11rem] shrink-0 flex-col gap-3 rounded-xl border border-border bg-muted p-4 transition-colors duration-150 hover:border-foreground hover:bg-card"
-                >
-                  <span class="flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors group-hover:text-foreground">
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      class="size-4"
-                    >
-                      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
-                    </svg>
-                  </span>
-                  <span class="flex-1">
-                    <span class="block truncate font-display text-sm font-semibold text-foreground">
-                      {collection.name}
-                    </span>
-                    <span class="mt-0.5 block font-mono text-[11px] text-muted-foreground">
-                      Abrir colección →
-                    </span>
-                  </span>
-                </a>
-              ))}
-            </nav>
-          )
-        }
-      </section>
-
-      <!-- Partituras recientes -->
-      <section class="mt-12">
-        <div class="mb-4 flex items-end justify-between gap-3">
-          <div>
-            <h2 class="font-display text-xl font-bold tracking-[-0.015em] text-foreground">
-              Partituras recientes
-            </h2>
-            <p class="mt-1 text-sm text-muted-foreground">
-              Las últimas publicaciones listas para abrir.
-            </p>
-          </div>
-          <a
-            href="/catalogo"
-            class="whitespace-nowrap font-mono text-xs font-medium text-technical transition-colors duration-150 hover:underline"
-          >
-            Ver catálogo completo →
-          </a>
-        </div>
-
-        {
-          recentScores.length === 0 ? (
-            <p class="rounded-xl border border-border bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
-              Todavía no hay partituras publicadas. Explora el catálogo para ver
-              el repertorio disponible.
-            </p>
-          ) : (
-            <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {recentScores.map((score) => (
-                <li class="flex flex-col rounded-xl border border-border bg-card p-5 transition-colors duration-150 hover:border-foreground/30">
-                  <div class="flex items-start justify-between gap-3">
-                    <h3 class="min-w-0 font-display text-base font-semibold leading-snug text-foreground">
-                      {score.display_name}
-                    </h3>
-                    <time
-                      datetime={score.created_at}
-                      class="shrink-0 font-mono text-[11px] text-muted-foreground"
-                    >
-                      {dateFormat.format(new Date(score.created_at))}
-                    </time>
-                  </div>
-
-                  <div class="mt-3 flex flex-wrap items-center gap-1.5">
-                    {score.instruments.length > 0 ? (
-                      score.instruments.map((instrument) => (
-                        <span class="inline-block rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-                          {instrument}
-                        </span>
-                      ))
-                    ) : (
-                      <span class="font-mono text-[11px] text-muted-foreground">
-                        Sin instrumento asignado
-                      </span>
-                    )}
-                  </div>
-
-                  <div class="mt-5 flex-1"></div>
+            <ul class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rootCollections.map((collection, index) => (
+                <li>
                   <a
-                    href={`/api/partitura/${score.id}/pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary-hover sm:w-auto sm:self-start"
+                    href={`/catalogo?collection=${encodeURIComponent(collection.slug)}`}
+                    class="group flex h-full flex-col overflow-hidden rounded-lg border border-zinc-300 bg-white transition-colors duration-150 hover:border-[#EA580C] dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-[#EA580C]"
                   >
-                    <span>Ver PDF</span>
-                    <span aria-hidden="true">↗</span>
+                    <div
+                      class={`h-1.5 w-full ${
+                        collection.slug === "himnario" ||
+                        collection.name.toLowerCase().includes("himnario")
+                          ? "bg-[#EA580C]"
+                          : "bg-zinc-200 dark:bg-zinc-800"
+                      }`}
+                    ></div>
+                    <div class="flex flex-1 flex-col p-5">
+                      <div class="flex items-start justify-between gap-3">
+                        <h3
+                          class="min-w-0 [font-family:inherit] text-base font-bold leading-snug tracking-tight text-zinc-950 transition-colors duration-150 group-hover:text-[#EA580C] dark:text-zinc-50"
+                        >
+                          {collection.name}
+                        </h3>
+                        <span
+                          class="shrink-0 rounded-md border border-zinc-300 bg-zinc-50 px-2 py-0.5 font-mono text-xs tabular-nums text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
+                        >
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                      </div>
+                    </div>
+                    <div
+                      class="mt-auto flex items-center justify-between border-t border-zinc-300 px-5 py-3 dark:border-zinc-800"
+                    >
+                      <span
+                        class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400"
+                      >
+                        {collection.slug === "himnario" ||
+                        collection.name.toLowerCase().includes("himnario")
+                          ? "Colección destacada"
+                          : "Colección"}
+                      </span>
+                      <span
+                        class="inline-flex items-center gap-1 text-sm font-medium text-zinc-900 transition-colors duration-150 group-hover:text-[#EA580C] dark:text-zinc-100"
+                      >
+                        Abrir
+                        <span aria-hidden="true">→</span>
+                      </span>
+                    </div>
                   </a>
                 </li>
               ))}
@@ -345,57 +354,165 @@ const dateFormat = new Intl.DateTimeFormat("es", {
         }
       </section>
 
-      <!-- Quiénes somos / Colaboradores -->
-      <section class="mt-14 border-t border-border pt-10">
-        <div class="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
+      <section class="mt-16 sm:mt-20">
+        <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-technical">
-              Quiénes somos
-            </p>
-            <h2 class="mt-2 font-display text-2xl font-bold tracking-[-0.02em] text-foreground sm:text-3xl">
-              Un archivo que crece en comunidad
-            </h2>
-            <p class="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Coda es un proyecto colaborativo que reúne partituras para
-              ensayos y servicios, compartidas por músicos y congregaciones.
-              Cada aporte ayuda a que el repertorio esté disponible cuando se
-              necesita.
-            </p>
-            <a
-              href="/colaboradores"
-              class="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors duration-150 hover:border-foreground hover:bg-muted"
+            <h2
+              class="[font-family:inherit] text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50"
             >
-              Conocer a los colaboradores
-              <span aria-hidden="true">→</span>
-            </a>
+              Últimas partituras
+            </h2>
+            <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Lo último publicado en el catálogo.
+            </p>
           </div>
+          <a
+            href="/catalogo"
+            class="text-sm font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors duration-150 hover:text-[#EA580C] dark:text-zinc-400 dark:decoration-zinc-700 dark:hover:text-[#EA580C]"
+          >
+            Ver catálogo completo →
+          </a>
+        </div>
 
-          {
-            collaborators.length === 0 ? (
-              <p class="rounded-xl border border-border bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
-                Aún no hay colaboradores publicados.
-              </p>
-            ) : (
-              <ul class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
-                {collaborators.map((collaborator) => (
-                  <li class="flex h-full flex-col rounded-2xl border border-[#E4E4E7] bg-white p-6 transition-colors duration-150 hover:border-foreground/20 dark:border-[#242429] dark:bg-[#141417] dark:hover:border-foreground/30">
-                    <p class="block font-display text-base font-semibold leading-snug text-foreground dark:text-[#F4F4F5]">
-                      {collaborator.name}
-                    </p>
-                    <p class="mt-1 block truncate text-sm text-muted-foreground dark:text-[#A1A1AA]">
-                      {collaborator.church}
-                    </p>
-                    {collaborator.comment && (
-                      <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground dark:text-[#A1A1AA]">
-                        {collaborator.comment}
+        {
+          recentScores.length === 0 ? (
+            <p class="mt-6 rounded-lg border border-zinc-300 bg-white px-5 py-8 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
+              Todavía no hay partituras publicadas. Explora el catálogo para ver
+              el repertorio disponible.
+            </p>
+          ) : (
+            <ul class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {recentScores.map((score, index) => (
+                <li>
+                  <a
+                    href={`/partitura/${score.id}`}
+                    class="group flex h-full flex-col rounded-lg border border-zinc-300 bg-white p-5 transition-colors duration-150 hover:border-[#EA580C] dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-[#EA580C]"
+                  >
+                    <div
+                      class="flex items-center justify-between gap-3 font-mono text-[11px] text-zinc-500 dark:text-zinc-400"
+                    >
+                      <span>{String(index + 1).padStart(2, "0")}</span>
+                      <time datetime={score.created_at}>
+                        {dateFormat.format(new Date(score.created_at))}
+                      </time>
+                    </div>
+
+                    <h3
+                      class="mt-3 [font-family:inherit] text-base font-bold leading-snug tracking-tight text-zinc-950 transition-colors duration-150 group-hover:text-[#EA580C] dark:text-zinc-50"
+                    >
+                      {score.display_name}
+                    </h3>
+                    {score.composer && (
+                      <p class="mt-1 truncate text-sm text-zinc-600 dark:text-zinc-400">
+                        {score.composer}
                       </p>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )
-          }
+
+                    <div class="mt-4 flex flex-wrap items-center gap-1.5">
+                      {score.instruments.length > 0 ? (
+                        score.instruments.map((instrument) => (
+                          <span
+                            class={`inline-block rounded-md border px-2 py-0.5 text-xs ${
+                              /bajo|bass/i.test(instrument)
+                                ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+                                : /piano|teclado|keyboard|organo|órgano/i.test(
+                                      instrument,
+                                    )
+                                  ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300"
+                                  : /guitarra|guitar|acústica|acustica/i.test(
+                                        instrument,
+                                      )
+                                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"
+                                    : /viento|trompeta|saxo|flauta|clarinete|trombón|trombon|tuba|cornet|brass|wind/i.test(
+                                          instrument,
+                                        )
+                                      ? "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700 dark:border-fuchsia-500/40 dark:bg-fuchsia-500/10 dark:text-fuchsia-300"
+                                      : "border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                            }`}
+                          >
+                            {instrument}
+                          </span>
+                        ))
+                      ) : (
+                        <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                          Sin instrumento
+                        </span>
+                      )}
+                    </div>
+
+                    <div class="mt-auto pt-5">
+                      <div
+                        class="flex items-center justify-between border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800"
+                      >
+                        <span
+                          class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400"
+                        >
+                          Abrir partitura
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          class="font-medium text-zinc-900 transition-colors duration-150 group-hover:text-[#EA580C] dark:text-zinc-100"
+                        >
+                          ↗
+                        </span>
+                      </div>
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </section>
+
+      <section
+        class="mt-16 border-t border-zinc-300 pt-10 dark:border-zinc-800 sm:mt-20"
+      >
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2
+              class="[font-family:inherit] text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50"
+            >
+              Colaboradores
+            </h2>
+            <p class="mt-1 max-w-[54ch] text-sm text-zinc-600 dark:text-zinc-400">
+              Partituras compartidas por músicos y congregaciones que hacen
+              posible este archivo.
+            </p>
+          </div>
+          <a
+            href="/colaboradores"
+            class="text-sm font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors duration-150 hover:text-[#EA580C] dark:text-zinc-400 dark:decoration-zinc-700 dark:hover:text-[#EA580C]"
+          >
+            Ver colaboradores →
+          </a>
         </div>
+
+        {
+          collaborators.length === 0 ? (
+            <p class="mt-6 rounded-lg border border-zinc-300 bg-white px-5 py-8 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
+              Aún no hay colaboradores publicados.
+            </p>
+          ) : (
+            <ul class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {collaborators.map((collaborator) => (
+                <li class="rounded-lg border border-zinc-300 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+                  <p class="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                    {collaborator.name}
+                  </p>
+                  <p class="mt-1 truncate text-sm text-zinc-600 dark:text-zinc-400">
+                    {collaborator.church}
+                  </p>
+                  {collaborator.comment && (
+                    <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+                      {collaborator.comment}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )
+        }
       </section>
     </div>
   </main>

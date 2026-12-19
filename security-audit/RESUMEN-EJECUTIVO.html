@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Auditoría de seguridad de Coda: 10 hallazgos confirmados, 2 de severidad alta. DAST pendiente de autorización.">
+  <title>Auditoría de seguridad de Coda | 2026-12-18</title>
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("coda-audit-theme"); } catch (e) {}
+      var dark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #F2F4F1;
+      --surface: #FBFCFA;
+      --surface-2: #E6ECE7;
+      --ink: #0F1E18;
+      --muted: #4C5E56;
+      --line: #C7D2CB;
+      --accent: #00634C;
+      --accent-strong: #004635;
+      --accent-soft: #DCEEE6;
+      --code-bg: #E9EFEA;
+      --code-ink: #18352A;
+      --sev-crit-bar: #8F1D18;
+      --sev-high-bar: #C43A2B;
+      --sev-med-bar: #C28A16;
+      --sev-low-bar: #2C7D9E;
+      --sev-info-bar: #7B8A92;
+      --sev-crit-ink: #8F1D18;
+      --sev-high-ink: #9E2117;
+      --sev-med-ink: #744700;
+      --sev-low-ink: #10516D;
+      --sev-info-ink: #44535B;
+      --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      --fs-heading: 1.5rem;
+      --fs-body: 1.0625rem;
+      --fs-sm: 0.875rem;
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0A120F;
+      --surface: #111B17;
+      --surface-2: #17251F;
+      --ink: #E8F0EC;
+      --muted: #A3B5AC;
+      --line: #2A3B33;
+      --accent: #74E3BF;
+      --accent-strong: #A8F3D9;
+      --accent-soft: #1B3D32;
+      --code-bg: #15241E;
+      --code-ink: #D6E8DF;
+      --sev-crit-bar: #FF8E82;
+      --sev-high-bar: #F07A6D;
+      --sev-med-bar: #F0B95A;
+      --sev-low-bar: #6FC0E0;
+      --sev-info-bar: #9BABB2;
+      --sev-crit-ink: #FFB3AA;
+      --sev-high-ink: #FFBAAD;
+      --sev-med-ink: #FFD58A;
+      --sev-low-ink: #9DD8EE;
+      --sev-info-ink: #C0CDD3;
+    }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #0A120F;
+        --surface: #111B17;
+        --surface-2: #17251F;
+        --ink: #E8F0EC;
+        --muted: #A3B5AC;
+        --line: #2A3B33;
+        --accent: #74E3BF;
+        --accent-strong: #A8F3D9;
+        --accent-soft: #1B3D32;
+        --code-bg: #15241E;
+        --code-ink: #D6E8DF;
+        --sev-crit-bar: #FF8E82;
+        --sev-high-bar: #F07A6D;
+        --sev-med-bar: #F0B95A;
+        --sev-low-bar: #6FC0E0;
+        --sev-info-bar: #9BABB2;
+        --sev-crit-ink: #FFB3AA;
+        --sev-high-ink: #FFBAAD;
+        --sev-med-ink: #FFD58A;
+        --sev-low-ink: #9DD8EE;
+        --sev-info-ink: #C0CDD3;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      border-top: 6px solid var(--accent);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--fs-body);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    ::selection { background: var(--accent-soft); color: var(--ink); }
+    p, li { max-width: 65ch; overflow-wrap: anywhere; }
+    p { margin: 0 0 14px; }
+    ul, ol { margin: 0; padding-left: 1.25rem; }
+    li { margin: 4px 0; }
+    strong { font-weight: 700; }
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+    a:hover { color: var(--accent-strong); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.93em;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 0.08em 0.3em;
+      border-radius: 3px;
+      overflow-wrap: anywhere;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 14px;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 12px; top: 12px; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 11px clamp(20px, 5vw, 64px);
+      display: flex;
+      align-items: center;
+      gap: 12px 24px;
+      flex-wrap: nowrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.42rem;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 1.375rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: var(--fs-sm);
+      font-weight: 500;
+      letter-spacing: 0;
+      color: var(--muted);
+    }
+    .topbar nav {
+      margin-left: auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      white-space: nowrap;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+    .topbar nav a {
+      color: var(--ink);
+      text-decoration: none;
+      font-size: var(--fs-sm);
+      line-height: 1.4;
+      padding: 4px 0;
+      border-bottom: 2px solid transparent;
+      transition: color 160ms ease-out, border-color 160ms ease-out;
+    }
+    .topbar nav a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+    .theme-toggle {
+      flex: none;
+      appearance: none;
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font: inherit;
+      font-size: var(--fs-sm);
+      line-height: 1.3;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+    }
+    .theme-toggle:hover { background: var(--surface-2); border-color: var(--muted); color: var(--accent); }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 clamp(20px, 5vw, 64px) 56px;
+    }
+    .masthead {
+      padding: 54px 0 38px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1, h2, h3, h4 { text-wrap: balance; }
+    h1 {
+      margin: 0 0 22px;
+      max-width: 16ch;
+      font-size: clamp(2.65rem, 6.4vw, 5.7rem);
+      line-height: 0.95;
+      letter-spacing: -0.045em;
+      font-weight: 800;
+    }
+    .doc-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      margin: 0 0 18px;
+      max-width: none;
+      font-size: var(--fs-sm);
+      color: var(--muted);
+    }
+    .doc-meta span + span {
+      padding-left: 12px;
+      border-left: 1px solid var(--line);
+    }
+    .doc-lead {
+      margin: 0;
+      max-width: 65ch;
+      font-size: var(--fs-body);
+      color: var(--ink);
+    }
+    section[id], .finding { scroll-margin-top: 92px; }
+    .section { margin-top: 68px; }
+    h2 {
+      margin: 0 0 16px;
+      padding-top: 16px;
+      border-top: 2px solid var(--ink);
+      max-width: 32ch;
+      font-size: var(--fs-heading);
+      line-height: 1.22;
+      letter-spacing: -0.025em;
+      font-weight: 750;
+    }
+    h3 {
+      margin: 0 0 12px;
+      max-width: 38ch;
+      font-size: var(--fs-heading);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+    }
+    h4 {
+      margin: 0 0 6px;
+      font-size: var(--fs-body);
+      line-height: 1.4;
+      font-weight: 700;
+    }
+    .verdict {
+      margin: 0;
+      padding-left: 16px;
+      border-left: 3px solid var(--accent);
+      max-width: 65ch;
+      font-weight: 600;
+    }
+    .sev-bar {
+      display: flex;
+      width: 100%;
+      max-width: 760px;
+      height: 14px;
+      margin: 28px 0 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .seg { display: block; height: 100%; }
+    .seg-critica, .dot-critica { background: var(--sev-crit-bar); }
+    .seg-alta, .dot-alta { background: var(--sev-high-bar); }
+    .seg-media, .dot-media { background: var(--sev-med-bar); }
+    .seg-baja, .dot-baja { background: var(--sev-low-bar); }
+    .seg-informativa, .dot-informativa { background: var(--sev-info-bar); }
+    .sev-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 22px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: var(--fs-sm);
+      color: var(--muted);
+    }
+    .sev-legend li {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      max-width: none;
+    }
+    .dot { width: 9px; height: 9px; flex: none; display: inline-block; }
+    .counts-line {
+      margin: 14px 0 0;
+      max-width: 90ch;
+      font-size: var(--fs-sm);
+      color: var(--muted);
+    }
+    .sev-critica { color: var(--sev-crit-ink); }
+    .sev-alta { color: var(--sev-high-ink); }
+    .sev-media { color: var(--sev-med-ink); }
+    .sev-baja { color: var(--sev-low-ink); }
+    .sev-informativa { color: var(--sev-info-ink); }
+    .table-wrap {
+      margin-top: 26px;
+      overflow-x: auto;
+      border-top: 1px solid var(--line);
+    }
+    table {
+      width: 100%;
+      min-width: 720px;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    th, td {
+      padding: 12px 12px 12px 0;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    td { font-size: var(--fs-body); line-height: 1.45; }
+    td:last-child, th:last-child { padding-right: 0; }
+    td:nth-child(1) { width: 112px; white-space: nowrap; }
+    td:nth-child(3), td:nth-child(4), td:nth-child(5) { white-space: nowrap; }
+    .id-link { text-decoration: none; }
+    .id-link code { background: transparent; padding: 0; color: var(--muted); font-weight: 600; }
+    .id-link:hover code { color: var(--accent); }
+    .title-link {
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-color: var(--line);
+      text-underline-offset: 3px;
+    }
+    .title-link:hover { color: var(--accent); text-decoration-color: var(--accent); }
+    td.sev-cell { font-weight: 700; }
+    .findings-list { margin-top: 44px; }
+    .finding {
+      margin-top: 46px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line);
+    }
+    .finding:first-child { margin-top: 0; }
+    .finding-summary { margin-bottom: 18px; color: var(--muted); }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px 26px;
+      margin: 0 0 16px;
+      padding: 0 0 16px;
+      border-bottom: 1px solid var(--line);
+      font-size: var(--fs-sm);
+    }
+    .facts div { display: flex; align-items: baseline; gap: 7px; }
+    .facts dt { color: var(--muted); }
+    .facts dd { margin: 0; color: var(--ink); }
+    .facts code { font-size: 1em; }
+    .fact-sev { font-weight: 700; }
+    .components {
+      margin: 0 0 18px;
+      max-width: none;
+      font-size: var(--fs-sm);
+      color: var(--muted);
+    }
+    .components code { font-size: 1em; }
+    .finding-block { margin-top: 22px; }
+    .finding-block li { margin: 5px 0; }
+    .two-col { columns: 2; column-gap: 48px; margin: 22px 0 0; }
+    .two-col li { break-inside: avoid; margin-bottom: 10px; }
+    .plan-group {
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+    .plan-group h3 { margin-bottom: 10px; }
+    .observation {
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+    .observation:last-child { border-bottom: 1px solid var(--line); }
+    .observation h3 { margin-bottom: 8px; }
+    .observation p { margin: 0; color: var(--muted); }
+    .dast {
+      margin-top: 68px;
+      padding: 26px clamp(20px, 3vw, 34px);
+      background: var(--surface-2);
+      border-left: 4px solid var(--accent);
+    }
+    .dast h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+    .dast-status { margin-top: 0; font-weight: 700; }
+    .two-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 44px;
+      margin-top: 26px;
+    }
+    .two-panel > div { min-width: 0; }
+    .two-panel > div + div {
+      padding-left: 44px;
+      border-left: 1px solid var(--line);
+    }
+    .subhead {
+      margin: 0 0 6px;
+      max-width: none;
+      font-size: var(--fs-body);
+      line-height: 1.4;
+      letter-spacing: 0;
+      font-weight: 700;
+    }
+    .two-panel .subhead:first-child { margin-top: 0; }
+    .two-panel .subhead + ul { margin-bottom: 24px; }
+    .dast .subhead { margin-top: 20px; }
+    .tools { margin-top: 6px; }
+    .file-list { margin-top: 14px; }
+    .file-list li { margin: 7px 0; }
+    .meta-facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 22px;
+      margin-top: 26px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: var(--fs-sm);
+      color: var(--muted);
+    }
+    .meta-facts span { overflow-wrap: anywhere; }
+    footer {
+      border-top: 1px solid var(--line);
+      margin-top: 24px;
+    }
+    .footer-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 22px clamp(20px, 5vw, 64px) 44px;
+      font-size: var(--fs-sm);
+      color: var(--muted);
+    }
+    .footer-inner p { max-width: 85ch; margin: 0; }
+    @media (max-width: 860px) {
+      .topbar { position: static; }
+      .topbar-inner { flex-wrap: wrap; padding-top: 10px; padding-bottom: 8px; gap: 8px 16px; }
+      .topbar nav {
+        order: 3;
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: 100%;
+        margin-left: 0;
+        flex-wrap: wrap;
+        white-space: normal;
+        overflow-x: visible;
+        gap: 2px 16px;
+      }
+      .topbar nav a { white-space: nowrap; }
+      .theme-toggle { margin-left: auto; }
+      section[id], .finding { scroll-margin-top: 12px; }
+    }
+    @media (max-width: 760px) {
+      .masthead { padding-top: 38px; padding-bottom: 30px; }
+      .doc-meta span + span { padding-left: 0; border-left: 0; }
+      .doc-meta { gap: 4px 14px; }
+      .two-col { columns: 1; }
+      .two-panel { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+      .two-panel > div + div {
+        padding-left: 0;
+        padding-top: 22px;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+      }
+      .section, .dast { margin-top: 52px; }
+      .finding { margin-top: 38px; padding-top: 24px; }
+      .finding-block { margin-top: 20px; }
+      .table-wrap { overflow-x: visible; }
+      table { min-width: 0; display: block; }
+      thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+      }
+      tbody { display: block; }
+      tbody tr {
+        display: grid;
+        grid-template-columns: auto auto auto 1fr;
+        grid-template-areas:
+          "title title title title"
+          "id sev pri estado";
+        align-items: baseline;
+        gap: 3px 12px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      td {
+        display: block;
+        width: auto !important;
+        padding: 0;
+        border: 0;
+        white-space: normal !important;
+        font-size: var(--fs-sm);
+        line-height: 1.5;
+      }
+      td:nth-child(1) { grid-area: id; }
+      td:nth-child(2) { grid-area: title; font-size: var(--fs-body); line-height: 1.45; }
+      td:nth-child(3) { grid-area: sev; }
+      td:nth-child(4) { grid-area: pri; }
+      td:nth-child(5) { grid-area: estado; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+    }
+    @media print {
+      html, html[data-theme="light"], html[data-theme="dark"] {
+        --bg: #FFFFFF;
+        --surface: #FFFFFF;
+        --surface-2: #F1F4F2;
+        --ink: #111111;
+        --muted: #444444;
+        --line: #BBBBBB;
+        --accent: #005B45;
+        --accent-strong: #003D2F;
+        --accent-soft: #E5F1EB;
+        --code-bg: #F1F3F2;
+        --code-ink: #111111;
+        --sev-crit-bar: #8F1D18;
+        --sev-high-bar: #C43A2B;
+        --sev-med-bar: #C28A16;
+        --sev-low-bar: #2C7D9E;
+        --sev-info-bar: #7B8A92;
+        --sev-crit-ink: #8F1D18;
+        --sev-high-ink: #9E2117;
+        --sev-med-ink: #744700;
+        --sev-low-ink: #10516D;
+        --sev-info-ink: #44535B;
+      }
+      body { border-top: 0; font-size: 10.5pt; line-height: 1.45; }
+      .topbar, .theme-toggle, .skip-link { display: none; }
+      main { max-width: none; padding: 0; }
+      .footer-inner { padding: 16px 0 0; max-width: none; }
+      .masthead { padding: 0 0 22px; }
+      h1 { font-size: 34pt; max-width: none; }
+      section[id], .finding { scroll-margin-top: 0; }
+      .section, .dast { margin-top: 30px; }
+      h1, h2, h3, h4 { break-after: avoid; }
+      tr, .observation, .plan-group { break-inside: avoid; }
+      .table-wrap { overflow: visible; }
+      table { min-width: 0; }
+      th, td { font-size: 9.5pt; }
+      a { color: inherit; text-decoration: underline; }
+      @page { margin: 16mm; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="topbar" id="top">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="Coda, inicio del informe">Coda <span class="brand-sub">Auditoría</span></a>
+      <nav aria-label="Secciones del informe">
+        <a href="#resumen">Resumen</a>
+        <a href="#hallazgos">Hallazgos</a>
+        <a href="#remediacion">Remediación</a>
+        <a href="#dast">DAST</a>
+        <a href="#metodologia">Metodología</a>
+        <a href="#evidencia">Evidencia</a>
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Cambiar a tema oscuro">Tema oscuro</button>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <header class="masthead">
+      <h1>Auditoría de seguridad de Coda</h1>
+      <p class="doc-meta">
+        <span>Informe de auditoría</span>
+        <span>18 de diciembre de 2026</span>
+        <span>Confidencial - uso interno</span>
+      </p>
+      <p class="doc-lead">Revisión estática de código, Supabase y dependencias. 10 hallazgos confirmados: 2 de severidad alta, 3 de severidad media, 3 de severidad baja y 2 informativas. Las pruebas dinámicas siguen pendientes de autorización.</p>
+    </header>
+
+    <section class="section" id="resumen" aria-labelledby="resumen-title">
+      <h2 id="resumen-title">Resumen</h2>
+      <p class="verdict">Los dos riesgos de prioridad inmediata son <a href="#CODA-001">la descarga anónima de PDFs</a> y <a href="#CODA-002">la clave service role en texto plano</a>.</p>
+      <div class="sev-bar" role="img" aria-label="Distribución de severidad: 0 críticas, 2 altas, 3 medias, 3 bajas, 2 informativas."><span class="seg seg-alta" style="width: 20.000%"></span><span class="seg seg-media" style="width: 30.000%"></span><span class="seg seg-baja" style="width: 30.000%"></span><span class="seg seg-informativa" style="width: 20.000%"></span></div>
+      <ul class="sev-legend" aria-label="Conteo por severidad"><li><span class="dot dot-critica" aria-hidden="true"></span><span>Crítica</span> <strong>0</strong></li><li><span class="dot dot-alta" aria-hidden="true"></span><span>Alta</span> <strong>2</strong></li><li><span class="dot dot-media" aria-hidden="true"></span><span>Media</span> <strong>3</strong></li><li><span class="dot dot-baja" aria-hidden="true"></span><span>Baja</span> <strong>3</strong></li><li><span class="dot dot-informativa" aria-hidden="true"></span><span>Informativa</span> <strong>2</strong></li></ul>
+      <p class="counts-line">Estado: 10 confirmadas, 0 probables, 0 informativas, 0 falsos positivos. Prioridad: 2 P1, 3 P2, 5 P3.</p>
+      <p class="counts-line">Fuente única: <a href="hallazgos.json"><code>hallazgos.json</code></a>. Los estados y severidades se muestran tal como están registrados; <strong>confirmada</strong> significa verificado en el repositorio y no implica explotación demostrada en producción.</p>
+    </section>
+
+    <section class="section" id="hallazgos" aria-labelledby="hallazgos-title">
+      <h2 id="hallazgos-title">Hallazgos</h2>
+      <div class="table-wrap" role="region" aria-label="Tabla de hallazgos" tabindex="0">
+        <table>
+          <caption>Índice de hallazgos con severidad, prioridad y estado</caption>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Hallazgo</th>
+              <th scope="col">Severidad</th>
+              <th scope="col">Prioridad</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+              <tr>
+                <td><a class="id-link" href="#CODA-001"><code>CODA-001</code></a></td>
+                <td><a class="title-link" href="#CODA-001">Descarga de PDFs accesible sin sesión y sin límite de tasa para anónimos</a></td>
+                <td class="sev-cell sev-alta">Alta</td>
+                <td>P1</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-002"><code>CODA-002</code></a></td>
+                <td><a class="title-link" href="#CODA-002">Clave secreta de Supabase almacenada en texto plano en el workspace local</a></td>
+                <td class="sev-cell sev-alta">Alta</td>
+                <td>P1</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-003"><code>CODA-003</code></a></td>
+                <td><a class="title-link" href="#CODA-003">Registro público abierto sin confirmación de correo, contrario al modelo de invitación</a></td>
+                <td class="sev-cell sev-media">Media</td>
+                <td>P2</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-004"><code>CODA-004</code></a></td>
+                <td><a class="title-link" href="#CODA-004">Editores pueden alterar asignaciones de colecciones de partituras ajenas</a></td>
+                <td class="sev-cell sev-media">Media</td>
+                <td>P2</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-005"><code>CODA-005</code></a></td>
+                <td><a class="title-link" href="#CODA-005">Ausencia de cabeceras de seguridad globales en respuestas de la aplicación</a></td>
+                <td class="sev-cell sev-media">Media</td>
+                <td>P2</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-006"><code>CODA-006</code></a></td>
+                <td><a class="title-link" href="#CODA-006">Enumeración de cuentas y mensajes internos expuestos en el registro</a></td>
+                <td class="sev-cell sev-baja">Baja</td>
+                <td>P3</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-007"><code>CODA-007</code></a></td>
+                <td><a class="title-link" href="#CODA-007">Política de contraseñas inconsistente entre registro e invitación/recuperación</a></td>
+                <td class="sev-cell sev-baja">Baja</td>
+                <td>P3</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-008"><code>CODA-008</code></a></td>
+                <td><a class="title-link" href="#CODA-008">Dependencias de compilación con avisos moderados sin parche disponible</a></td>
+                <td class="sev-cell sev-baja">Baja</td>
+                <td>P3</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-009"><code>CODA-009</code></a></td>
+                <td><a class="title-link" href="#CODA-009">Falta migración para collections.parent_id (deriva de esquema)</a></td>
+                <td class="sev-cell sev-informativa">Informativa</td>
+                <td>P3</td>
+                <td>Confirmada</td>
+              </tr>
+              <tr>
+                <td><a class="id-link" href="#CODA-010"><code>CODA-010</code></a></td>
+                <td><a class="title-link" href="#CODA-010">Pruebas pgTAP desactualizadas respecto a las migraciones 0009 a 0013</a></td>
+                <td class="sev-cell sev-informativa">Informativa</td>
+                <td>P3</td>
+                <td>Confirmada</td>
+              </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="findings-list">
+          <article class="finding" id="CODA-001" aria-labelledby="CODA-001-title">
+            <h3 id="CODA-001-title">Descarga de PDFs accesible sin sesión y sin límite de tasa para anónimos</h3>
+            <p class="finding-summary">El proxy y la RPC de descarga permiten a visitantes anónimos abrir PDFs publicados sin cuenta y sin límite de aperturas, aunque el SPEC y la interfaz prometen lo contrario.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-001</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-alta">Alta</dd></div>
+              <div><dt>Prioridad</dt><dd>P1</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Control de acceso</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-862</code>, <code>CWE-306</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>src/pages/api/partitura/[id]/pdf.ts</code>, <code>supabase/migrations/0009_public_pdf_and_multi_instruments.sql</code>, <code>src/pages/partitura/[id].astro</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>El endpoint <code>GET /api/partitura/[id]/pdf</code> no obtiene ni valida la sesión: crea un cliente SSR y llama a <code>get_file_for_download</code>. La migración 0009 concede EXECUTE a <code>anon</code> y <code>authenticated</code> y elimina la comprobación de cuenta activa para quien no es admin; solo la rama de usuarios con perfil aplica el límite de 100 aperturas por hora y registra <code>download_events</code>. Los anónimos no tienen tope ni dejan traza. Como el catálogo es público y expone los UUID de las partituras, la URL directa del PDF funciona sin cuenta aunque la ficha muestre un botón de login. El endpoint descarga el objeto con service role en cada petición. El cambio es deliberado según el comentario de <code>pdf.ts</code> y la migración 0009, pero contradice el SPEC y la interfaz; si se decide mantenerlo, debe formalizarse y mitigarse el abuso.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>src/pages/api/partitura/[id]/pdf.ts:47-74 (GET sin comprobación de sesión; RPC y proxy con service role)</li><li>src/pages/api/partitura/[id]/pdf.ts:82-96 (descarga con service role)</li><li>supabase/migrations/0009_public_pdf_and_multi_instruments.sql:24-112 (RPC pública; límite solo para usuarios con perfil)</li><li>supabase/migrations/0009_public_pdf_and_multi_instruments.sql:112 (GRANT EXECUTE a anon y authenticated)</li><li>src/pages/partitura/[id].astro:223-254 (la UI pide iniciar sesión y anuncia 100 aperturas por hora)</li><li>SPEC.md:18-19,47,157 (requiere cuenta y cuenta activa)</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>src/pages/api/partitura/[id]/pdf.ts:54-60</code> declara que el PDF es público y llama a <code>get_file_for_download</code> sin usar <code>getAuth</code> ni comprobar <code>profiles.status</code>.</li><li><code>0009:51-60</code>: la comprobación de perfil activo solo se usa para decidir si el usuario es admin; no bloquea a suspendidos ni a anónimos.</li><li><code>0009:88-102</code>: el límite de 100/h y el insert en <code>download_events</code> solo se ejecutan si <code>v_uid is not null</code> y existe perfil. No hay límite por IP ni global.</li><li><code>0009:111-112</code>: <code>revoke execute ... from public</code> y <code>grant execute ... to anon, authenticated</code>.</li><li><code>src/pages/partitura/[id].astro:223-254</code> exige sesión en la UI y muestra el texto de 100 aperturas; <code>SPEC.md:47</code> marca Abrir PDF publicado como No para público.</li><li><code>supabase/tests/phase1_test.sql:734-741</code> aún espera que anónimos y suspendidos no descarguen, pero no se ejecutaron y están desactualizadas.</li><li>No se ejecutó una descarga real; la conclusión se basa en el flujo de código y permisos SQL.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>Cualquier visitante con un UUID publicado puede abrir y descargar PDFs sin cuenta, eludiendo el control de acceso documentado y el límite de 100 aperturas por hora. Permite raspado masivo y consumo de egress/CPU en Workers y Supabase Storage. También quedan cubiertas las cuentas suspendidas, que conservan el acceso propio de un usuario autenticado sin comprobación de estado activo.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Alta si se mantiene el requisito del SPEC: no requiere credenciales y el UUID se obtiene del catálogo público. No se demostró explotación en un entorno desplegado por la restricción de DAST. Si el equipo acepta PDFs públicos, el riesgo residual es el abuso de recursos y la ausencia de control de tasa anónimo.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Si los PDFs deben requerir cuenta, revocar EXECUTE de <code>get_file_for_download</code> a <code>anon</code>, exigir sesión en <code>pdf.ts</code> y comprobar <code>private.is_active()</code> antes de servir, incluso para usuarios no admin.</li><li>Mantener el límite de 100 aperturas por hora en la RPC para toda cuenta activa y no registrar ni servir descargas de cuentas suspendidas.</li><li>Si se decide que los PDFs sean públicos, actualizar SPEC y UI, eliminar el mensaje de login y añadir rate limiting anónimo por IP y global en el Worker/Cloudflare, además de alertas de egress.</li><li>Añadir pruebas de regresión: anónimo sin sesión, cuenta suspendida, límite alcanzado y descarga directa del endpoint.</li><li>Verificar el comportamiento con DAST cuando se autorice.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>La política de acceso vigente coincide en SPEC, UI, endpoint y RPC.</li><li>Ninguna petición anónima o de cuenta suspendida obtiene el PDF si el modelo sigue siendo privado.</li><li>Existe un límite efectivo y monitorizado para cualquier descarga permitida.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-002" aria-labelledby="CODA-002-title">
+            <h3 id="CODA-002-title">Clave secreta de Supabase almacenada en texto plano en el workspace local</h3>
+            <p class="finding-summary">Tres archivos locales contienen la service role key de Supabase en claro. Están ignorados por Git, pero no tienen protección de permisos efectiva en Windows y uno de ellos se genera para cada despliegue.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-002</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-alta">Alta</dd></div>
+              <div><dt>Prioridad</dt><dd>P1</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Gestión de secretos</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-312</code>, <code>CWE-522</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>.secrets</code>, <code>.dev.vars</code>, <code>.secrets.deploy.json</code>, <code>scripts/validate-secrets.mjs</code>, <code>cloudflare.config.ts</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>El workspace contiene tres archivos con credenciales de Supabase en texto plano, incluida <code>SUPABASE_SERVICE_ROLE_KEY</code>, que permite saltar RLS y operar contra Auth, base de datos y Storage. <code>scripts/validate-secrets.mjs</code> genera <code>.secrets.deploy.json</code> con los valores de URL, anon key y service role key e intenta protegerlo con <code>mode: 0o600</code>; en Windows ese modo no equivale a una ACL restrictiva. Los archivos están en <code>.gitignore</code> y no se encontraron versionados ni en el historial, pero cualquier copia del directorio, backup, sincronización en nube, herramienta de soporte o malware local puede leerlos.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>.secrets (clave real; valor no mostrado)</li><li>.dev.vars (clave real; valor no mostrado)</li><li>.secrets.deploy.json (clave real; valor no mostrado)</li><li>scripts/validate-secrets.mjs:257-267 (escritura de los tres valores y mode 0o600)</li><li>.gitignore:15,17,50 (archivos ignorados)</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>scripts/validate-secrets.mjs:257-267</code> escribe <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> y <code>SUPABASE_SERVICE_ROLE_KEY</code> en <code>.secrets.deploy.json</code>; <code>mode: 0o600</code> no aplica ACL de Windows.</li><li>Inventario local: <code>.secrets</code> (186 bytes), <code>.dev.vars</code> (186 bytes) y <code>.secrets.deploy.json</code> (214 bytes), todos con atributo Archive.</li><li><code>git check-ignore -v</code> confirma que los tres están ignorados por <code>.gitignore</code> (líneas 15, 17 y 50).</li><li><code>git grep</code> y la búsqueda en <code>git log --all -p</code> no devolvieron valores reales versionados; <code>.env.example</code> solo contiene placeholders y <code>scripts/validate-secrets.mjs</code> contiene patrones de validación.</li><li>El bundle de <code>.cloudflare/output</code> no contiene claves reales y <code>worker.config.json</code> declara las variables como secretos sin valores.</li><li>No se copiaron ni imprimieron los valores en este informe ni en los artefactos de evidencia.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>La service role key comprometida permite acceso administrativo total a Supabase: lectura y escritura de datos saltando RLS, gestión de usuarios y acceso a objetos del bucket. En un equipo de desarrollo o en copias de seguridad el riesgo aumenta porque el archivo se sincroniza, comparte o persiste sin control.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Media. No hay indicios de filtración externa ni de commits con secretos; la explotación requiere acceso al filesystem local, a una copia del workspace o a un backup. Si el equipo o los backups se compartieron, debe asumirse compromiso. No se probó ningún uso de la clave.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Rotar inmediatamente la service role key si el proyecto o el dispositivo se compartieron o existió algún backup no cifrado; idealmente rotarla igualmente por higiene.</li><li>Eliminar <code>.secrets.deploy.json</code> y no generar archivos temporales con secretos; cargar los valores directamente como secretos del Worker mediante el gestor de secretos o CLI.</li><li>Retirar la service role key del entorno de desarrollo local; usar Supabase local o un proyecto de pruebas con privilegios mínimos.</li><li>Proteger los archivos restantes con ACL de Windows o un almacén cifrado, y excluirlos de sincronización en nube y copias no cifradas.</li><li>Añadir un escáner de secretos en pre-commit y CI (gitleaks, trufflehog o equivalente) y bloquear archivos con secretos.</li><li>Verificar en Cloudflare que el valor desplegado es el rotado.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>La clave anterior ya no es válida en Supabase.</li><li>No hay service role key en archivos planos del workspace ni en backups accesibles.</li><li>El despliegue usa secretos del Worker y existe control automatizado contra commits de secretos.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-003" aria-labelledby="CODA-003-title">
+            <h3 id="CODA-003-title">Registro público abierto sin confirmación de correo, contrario al modelo de invitación</h3>
+            <p class="finding-summary">El código y la configuración local habilitan autorregistro sin confirmación de correo, con un trigger que crea un perfil viewer activo; esto contradice el requisito de cuentas solo por invitación.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-003</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-media">Media</dd></div>
+              <div><dt>Prioridad</dt><dd>P2</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Control de acceso</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-284</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>supabase/migrations/0010_open_signup_folders_audit.sql</code>, <code>supabase/config.jsonc</code>, <code>src/pages/api/auth/register.ts</code>, <code>src/pages/registro.astro</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>La migración 0010 reemplaza <code>private.handle_new_user()</code> para crear un perfil activo con rol viewer para cualquier nueva fila en <code>auth.users</code>. La configuración local de Supabase tiene <code>enable_signup: true</code> y <code>enable_confirmations: false</code>, y la aplicación expone <code>/registro</code> y <code>POST /api/auth/register</code>. Esto contradice el modelo de cuentas solo por invitación del SPEC. La configuración local no demuestra por sí sola el estado de Supabase Cloud; debe verificarse en el panel o con una prueba autorizada.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>supabase/migrations/0010_open_signup_folders_audit.sql:8-36 (trigger de alta que crea viewer activo)</li><li>supabase/config.jsonc:206,212,261 (enable_signup true, minimum_password_length 6, enable_confirmations false)</li><li>src/pages/api/auth/register.ts:10-79 (POST público de registro)</li><li>src/pages/registro.astro (página de registro)</li><li>SPEC.md:19,192 (cuentas solo por invitación y desactivar registro público)</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>0010:8-36</code> define el alta automática de perfil viewer activo y registra el cambio como registro abierto.</li><li><code>supabase/config.jsonc:206</code> enable_signup true; <code>:212</code> minimum_password_length 6; <code>:261</code> enable_confirmations false.</li><li><code>src/pages/api/auth/register.ts:42-51</code> usa <code>supabase.auth.signUp</code> sin invitación previa y <code>src/pages/registro.astro</code> expone el formulario.</li><li><code>SPEC.md:19</code> exige cuentas solo por invitación; <code>SPEC.md:192</code> indica desactivar el registro público.</li><li>El commit 393939b y la migración 0010 documentan la apertura como decisión intencional, pero el SPEC y la UI de invitación no se actualizaron.</li><li>No se creó ninguna cuenta real durante la auditoría.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>Si Supabase Cloud mantiene el registro abierto, cualquier persona puede crear cuentas viewer activas sin invitación, abusar del almacenamiento de carpetas o de funciones autenticadas y automatizar altas. Esto facilita el spam y amplía la superficie de ataque. Si el registro en la nube está cerrado, los endpoints quedan latentes y una futura habilitación accidental no tendría control de invitación.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Depende de la configuración efectiva de Supabase Cloud. En local está habilitado y el código lo soporta; en producción no se verificó. No se realizó una prueba de alta.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Si el modelo debe ser por invitación, desactivar el registro en Supabase Cloud (Auth &gt; Providers / Signups) y en <code>supabase/config.jsonc</code>, y retirar <code>/registro</code> y <code>/api/auth/register</code> o restringirlos a admin.</li><li>Verificar que la invitación administrativa y la aceptación siguen funcionando con el registro desactivado.</li><li>Añadir limitación de tasa y CAPTCHA si excepcionalmente se mantiene el registro abierto, además de confirmación de correo obligatoria.</li><li>Actualizar el SPEC, la UI y las pruebas para reflejar la decisión.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>La configuración de Auth en producción coincide con la política documentada.</li><li>No es posible crear una cuenta fuera del flujo de invitación aprobado.</li><li>Existe una prueba que lo verifica en cada despliegue.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-004" aria-labelledby="CODA-004-title">
+            <h3 id="CODA-004-title">Editores pueden alterar asignaciones de colecciones de partituras ajenas</h3>
+            <p class="finding-summary">Las políticas RLS de collection_scores solo comprueban private.is_editor(), sin propietario ni admin. Un editor puede insertar, mover o borrar asociaciones de cualquier partitura mediante la API REST.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-004</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-media">Media</dd></div>
+              <div><dt>Prioridad</dt><dd>P2</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Control de acceso</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-269</code>, <code>CWE-862</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>supabase/migrations/0012_admin_ui_collections_instruments.sql</code>, <code>supabase/migrations/0011_collaborators_and_least_privilege.sql</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>La migración 0012 permite a cualquier editor escribir directamente en <code>collection_scores</code>. Las policies de INSERT, UPDATE y DELETE solo verifican <code>private.is_editor()</code> y que la partitura exista; no limitan la operación a partituras propias ni a administradores. La UI de colecciones está reservada a admin y la edición de partituras a su propietario o admin, pero la API REST de Supabase permite saltar la UI con la anon key pública y el JWT del editor.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>supabase/migrations/0012_admin_ui_collections_instruments.sql:65-67 (GRANT de escritura a authenticated)</li><li>supabase/migrations/0012_admin_ui_collections_instruments.sql:82-94 (policy insert con private.is_editor())</li><li>supabase/migrations/0012_admin_ui_collections_instruments.sql:96-109 (policy update con private.is_editor())</li><li>supabase/migrations/0012_admin_ui_collections_instruments.sql:111-116 (policy delete con private.is_editor())</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>0012:65-67</code>: <code>grant select ... to anon, authenticated</code> y <code>grant insert, update, delete on public.collection_scores to authenticated</code>.</li><li><code>0012:82-94</code>: el WITH CHECK del insert solo exige <code>private.is_editor()</code> y la existencia de la partitura.</li><li><code>0012:96-109</code>: update usa <code>using (private.is_editor())</code>; cualquier editor puede modificar cualquier asociación.</li><li><code>0012:111-116</code>: delete usa <code>using (private.is_editor())</code>; cualquier editor puede desasignar cualquier partitura.</li><li><code>0011</code> y <code>0013</code> mantienen escrituras directas para varias tablas, aunque en su mayoría con controles de admin o propietario; este es el caso con impacto concreto.</li><li>No se ejecutó ninguna petición REST autenticada; la conclusión es estática.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>Un editor de bajo privilegio puede alterar la organización del catálogo: mover partituras ajenas entre colecciones o quitarlas de ellas, incluyendo partituras de otros usuarios. Esto rompe el modelo de propiedad y puede causar pérdida de organización o manipulación de contenido sin ser admin. No permite leer PDFs privados ni modificar el PDF, pero sí la integridad del catálogo.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Requiere un JWT de editor válido. En el modelo Supabase, la anon key es pública y la API REST acepta el JWT del usuario; no se requiere acceso a la UI. No se probó en vivo.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Restringir INSERT, UPDATE y DELETE de <code>collection_scores</code> a administradores con <code>private.is_admin()</code> en USING y WITH CHECK, o como mínimo exigir que <code>score.uploaded_by = auth.uid()</code> para editores.</li><li>Si la gestión de colecciones es solo admin, hacer que el grant de escritura se limite a admin mediante políticas y valorar moverla a RPC.</li><li>Añadir pruebas pgTAP negativas: editor no puede insertar, actualizar ni borrar asociaciones de partituras ajenas ni de colecciones que no gestiona.</li><li>Verificar que la UI y el SPEC describen el mismo modelo de permisos.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>Un editor no puede modificar asociaciones fuera de su ámbito mediante REST.</li><li>Un admin conserva la gestión de colecciones.</li><li>Las pruebas negativas cubren insert, update y delete.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-005" aria-labelledby="CODA-005-title">
+            <h3 id="CODA-005-title">Ausencia de cabeceras de seguridad globales en respuestas de la aplicación</h3>
+            <p class="finding-summary">No hay middleware ni configuración global de CSP, frame-ancestors/X-Frame-Options, HSTS, Permissions-Policy ni Referrer-Policy. El panel admin es enmarcable y la defensa en profundidad frente a XSS es mínima.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-005</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-media">Media</dd></div>
+              <div><dt>Prioridad</dt><dd>P2</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Configuración y defensa en profundidad</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-1021</code>, <code>CWE-693</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>src/layouts/BaseLayout.astro</code>, <code>public/_headers (ausente)</code>, <code>.cloudflare/output/v1/workers/default/assets/_headers</code>, <code>astro.config.mjs</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>La aplicación SSR no define cabeceras de seguridad globales. El archivo <code>_headers</code> generado solo aplica caché a activos estáticos y no cubre documentos HTML ni respuestas de API. Faltan CSP, <code>frame-ancestors</code> o X-Frame-Options, HSTS, Permissions-Policy y cabeceras globales de tipo de contenido y referrer. Hay excepciones puntuales en aceptar, invitar y en las respuestas de PDF/API, pero no protegen el resto, incluido el panel admin.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>src/layouts/BaseLayout.astro:28 (script inline de tema)</li><li>src/layouts/BaseLayout.astro:40-48 (Google Fonts; sin meta CSP)</li><li>public/_headers (no existe)</li><li>.cloudflare/output/v1/workers/default/assets/_headers (solo regla de caché para /_astro/*)</li><li>src/pages/aceptar.astro:8-9 y src/pages/admin/invitar.astro:15-16 (Referrer-Policy puntual)</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li>El <code>_headers</code> compilado contiene únicamente <code>/_astro/*</code> con <code>Cache-Control: public, max-age=31536000, immutable</code>.</li><li>No existe <code>public/_headers</code> ni middleware de cabeceras en <code>src/</code>.</li><li><code>BaseLayout.astro:28</code> contiene un script inline de tema y <code>:40-48</code> carga hojas de Google Fonts; no hay meta CSP.</li><li>No se encontraron <code>Content-Security-Policy</code>, <code>X-Frame-Options</code>, <code>Strict-Transport-Security</code> ni <code>Permissions-Policy</code> en el proyecto.</li><li><code>aceptar.astro:8-9</code> y <code>admin/invitar.astro:15-16</code> sí fijan <code>Cache-Control</code> y <code>Referrer-Policy</code>, y <code>pdf.ts</code> fija <code>nosniff</code> y <code>no-store</code>; son coberturas parciales.</li><li>No se consultó un despliegue real; el análisis se basa en el código y el build local.</li><li>SPEC.md:232 incluye las cabeceras CSP entre las pruebas de seguridad esperadas.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>Un sitio atacante puede incrustar el panel admin en un iframe y superponer controles para inducir acciones con la sesión de un administrador. La verificación isSameOrigin no impide el clickjacking porque la petición dentro del iframe conserva el origen legítimo. La falta de CSP elimina una barrera clave frente a XSS e inyección de recursos; la falta de HSTS y de cabeceras globales reduce la defensa en profundidad.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Media. El clickjacking requiere que la víctima visite una página atacante y complete una acción en el iframe; las acciones admin relevantes usan POST y Origin check, pero el clic fraudulento puede generarse desde el propio iframe. No se probó en navegador. La explotación de XSS no está demostrada porque no se encontraron sinks peligrosos.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Añadir un middleware de Astro o una capa en el Worker que aplique a todas las respuestas HTML/API: CSP, frame-ancestors none, X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy strict-origin-when-cross-origin y Permissions-Policy restrictiva.</li><li>Activar HSTS en el dominio y subdominios cuando todo el tráfico sea HTTPS.</li><li>Definir la CSP con nonces o hashes para el script inline de tema; evitar unsafe-inline en scripts y, si se mantienen Google Fonts, incluirlas explícitamente o autoalojarlas.</li><li>Aplicar no-store en respuestas autenticadas sensibles y mantener las excepciones actuales de aceptar e invitar.</li><li>Verificar las cabeceras reales en el despliegue y con DAST tras autorización.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>Todas las respuestas HTML incluyen CSP, frame-ancestors/X-Frame-Options, nosniff, Referrer-Policy y Permissions-Policy.</li><li>El dominio responde con HSTS en producción.</li><li>La CSP no usa unsafe-inline para scripts y el tema sigue funcionando.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-006" aria-labelledby="CODA-006-title">
+            <h3 id="CODA-006-title">Enumeración de cuentas y mensajes internos expuestos en el registro</h3>
+            <p class="finding-summary">El registro responde que un correo ya está registrado y, en otros errores, devuelve el mensaje original de Supabase.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-006</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-baja">Baja</dd></div>
+              <div><dt>Prioridad</dt><dd>P3</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Manejo de errores y privacidad</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-204</code>, <code>CWE-209</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>src/pages/api/auth/register.ts</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p><code>POST /api/auth/register</code> distingue explícitamente el caso de correo ya registrado y lo muestra en la URL de vuelta. En errores no cubiertos, devuelve <code>error.message</code> de Supabase, que puede revelar detalles internos o de rate limiting. El endpoint de login revisado sí usa un mensaje genérico.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>src/pages/api/auth/register.ts:53-68</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>register.ts:56-60</code>: si el estado es 422 o el mensaje coincide con already registered, already exists o user already, redirige con «Ese correo ya está registrado. Prueba a iniciar sesión.».</li><li><code>register.ts:67</code>: en otros casos devuelve <code>error.message</code> sin filtrar.</li><li><code>register.ts:54</code> registra el error completo en el log del servidor.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>Un atacante puede comprobar si un correo tiene cuenta, facilitando phishing o fuerza bruta dirigida. Los mensajes internos pueden revelar detalles de implementación. El impacto se reduce si el registro se desactiva.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Alta si el registro está abierto; el mensaje es directamente observable en la redirección. No se realizó la prueba dinámica.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Usar un mensaje genérico para cualquier fallo de alta y no revelar si el correo existe; registrar el motivo real solo en el servidor.</li><li>No devolver <code>error.message</code> al usuario; mapear a mensajes controlados.</li><li>Aplicar rate limiting y CAPTCHA al registro si se mantiene abierto.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>La respuesta pública del registro es indistinguible para correo nuevo, existente o inválido.</li><li>Ningún mensaje interno de Supabase llega al usuario.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-007" aria-labelledby="CODA-007-title">
+            <h3 id="CODA-007-title">Política de contraseñas inconsistente entre registro e invitación/recuperación</h3>
+            <p class="finding-summary">El registro acepta 8 caracteres, la invitación y recuperación exigen 12 y la configuración local de Supabase permite 6. No hay una política única.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-007</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-baja">Baja</dd></div>
+              <div><dt>Prioridad</dt><dd>P3</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Autenticación</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-521</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>src/pages/api/auth/register.ts</code>, <code>src/pages/api/auth/accept.ts</code>, <code>supabase/config.jsonc</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>La validación de contraseña no es uniforme. El registro autoasistido acepta desde 8 caracteres; la activación de cuenta y recuperación exigen 12 en la aplicación; la configuración local de Supabase fija el mínimo en 6. Esto permite cuentas más débiles por la vía de registro y genera una expectativa incorrecta en la UI. Si Supabase Cloud tiene un mínimo distinto, el servidor de Auth es la última barrera.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>src/pages/api/auth/register.ts:31-33 (mínimo 8)</li><li>src/pages/api/auth/accept.ts:39-41 (mínimo 12)</li><li>src/pages/aceptar.astro:59-60 (texto de 12 caracteres)</li><li>supabase/config.jsonc:212 (minimum_password_length 6)</li><li>SPEC.md:195 (mínimo 12)</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>register.ts:31-33</code> rechaza solo contraseñas de menos de 8 caracteres.</li><li><code>accept.ts:39-41</code> exige 12 caracteres.</li><li><code>aceptar.astro:59-60</code> indica 12 caracteres.</li><li><code>supabase/config.jsonc:212</code> fija minimum_password_length en 6.</li><li><code>SPEC.md:195</code> exige mínimo 12 caracteres.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>Las cuentas creadas por registro pueden tener contraseñas más débiles que las invitadas, aumentando el riesgo de fuerza bruta o credential stuffing. La inconsistencia también complica la auditoría y la experiencia de usuario.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Baja. Requiere interacción de la víctima o reutilización de contraseñas filtradas; el registro abierto es el facilitador principal.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Unificar el mínimo en 12 caracteres en registro, aceptación, recuperación y configuración de Supabase Auth.</li><li>Alinear el mensaje de la UI y el SPEC con la política única.</li><li>Opcionalmente, comprobar contraseñas filtradas en el alta si el plan de Supabase lo permite.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>Todas las vías de alta y cambio de contraseña aplican el mismo mínimo.</li><li>La configuración de Supabase Cloud y la del repositorio coinciden.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-008" aria-labelledby="CODA-008-title">
+            <h3 id="CODA-008-title">Dependencias de compilación con avisos moderados sin parche disponible</h3>
+            <p class="finding-summary">npm audit reporta 5 avisos moderados en la cadena astro, svgo, css-select y css-what. No se encontró ruta de ejecución en el Worker ni parche forward; npm solo propone un downgrade mayor de Astro.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-008</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-baja">Baja</dd></div>
+              <div><dt>Prioridad</dt><dd>P3</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Dependencias</dd></div>
+              <div><dt>CWE</dt><dd><code>CWE-116</code>, <code>CWE-674</code></dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>package.json</code>, <code>package-lock.json</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>El análisis SCA en una copia temporal reporta 5 vulnerabilidades moderadas, 0 altas y 0 críticas, todas en la cadena de compilación <code>astro@7.5.1</code>, <code>svgo@4.1.0</code>, <code>css-select@6.0.0</code>, <code>css-what@7.0.0</code>. Los avisos de <code>css-what</code> corresponden a GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 y GHSA-9j36-46c5-8qff. npm no ofrece un parche compatible hacia adelante y propone bajar a Astro 5.15.9, un cambio semver-major que no debe aplicarse a ciegas. No se encontraron referencias a svgo o css-what en el bundle de producción del Worker ni en sus sourcemaps.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>package.json</li><li>package-lock.json</li><li>C:\Users\Donko\AppData\Local\Temp\opencode\coda-sca\audit.json (copia temporal del resultado)</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li>npm audit --json en copia temporal: 5 moderate, 0 high, 0 critical.</li><li>Cadena afectada: astro@7.5.1, svgo@4.1.0, css-select@6.0.0, css-what@7.0.0.</li><li>Advisories: GHSA-4x64-245j-54h4 (CWE-116), GHSA-2xp8-p559-r942 (CWE-674) y GHSA-9j36-46c5-8qff (CWE-674), los tres con severidad moderada.</li><li>La corrección sugerida por npm es astro@5.15.9, un downgrade semver-major; no se aplicó.</li><li>Búsqueda en .cloudflare/output: sin svgo ni css-what en el bundle del Worker ni en sourcemaps.</li><li>Resultado crudo sanitizado en security-audit/raw/npm-audit.json.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>El riesgo se limita al proceso de compilación si se procesan SVG no confiables. Al no existir ruta de ejecución identificada en el Worker desplegado, el impacto en producción parece bajo; una futura actualización de dependencias o un cambio en el pipeline podría cambiar esa exposición.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>Baja en el estado actual: no se encontró una ruta de entrada de SVG no confiable en tiempo de ejecución. El aviso proviene de dependencias transitivas de build.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Seguir los avisos de Astro y actualizar a la primera versión que incluya svgo/css-what corregidos.</li><li>No aplicar el downgrade a Astro 5.15.9 sin evaluar compatibilidad; no es un parche forward.</li><li>Evitar procesar SVG de origen no confiable durante el build y revisar si algún activo acepta SVG subido por usuarios.</li><li>Añadir npm audit o osv-scanner en CI con revisión periódica.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>No hay avisos altos o críticos en producción.</li><li>Existe seguimiento documentado de los avisos moderados y un plan de actualización.</li><li>El pipeline no procesa SVG no confiables.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-009" aria-labelledby="CODA-009-title">
+            <h3 id="CODA-009-title">Falta migración para collections.parent_id (deriva de esquema)</h3>
+            <p class="finding-summary">El código usa collections.parent_id para subcarpetas, pero ninguna migración crea la columna. Una base reconstruida desde cero fallaría y el esquema desplegado no es reproducible.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-009</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-informativa">Informativa</dd></div>
+              <div><dt>Prioridad</dt><dd>P3</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Integridad y mantenibilidad</dd></div>
+              <div><dt>CWE</dt><dd>No aplica</dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>src/lib/catalog.ts</code>, <code>src/components/SiteHeader.astro</code>, <code>src/pages/admin/index.astro</code>, <code>supabase/migrations/0012_admin_ui_collections_instruments.sql</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>La UI y el catálogo consultan y escriben <code>collections.parent_id</code> para gestionar subcarpetas, pero las migraciones 0001 a 0013 no crean esa columna. Si la base de producción la tiene, fue aplicada por fuera de las migraciones; si no la tiene, esas consultas fallan. En ambos casos hay deriva de esquema y una instalación limpia no reproduce el entorno actual.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>src/lib/catalog.ts:42</li><li>src/components/SiteHeader.astro:77-79</li><li>src/lib/types.ts:24</li><li>src/pages/admin/index.astro:290,311,370,391,914</li><li>supabase/migrations/ (ninguna migración contiene parent_id en collections)</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>src/lib/catalog.ts:42</code> selecciona <code>id,name,slug,parent_id</code> de <code>collections</code>.</li><li><code>src/components/SiteHeader.astro:77-79</code> usa <code>parent_id</code> para la navegación.</li><li><code>src/pages/admin/index.astro:290-311</code> y <code>:351-391</code> leen y escriben <code>parent_id</code> al crear y editar carpetas.</li><li>Búsqueda en supabase/migrations: ninguna definición de <code>parent_id</code> en <code>public.collections</code>.</li><li>No se ejecutó <code>supabase db reset</code> ni se inspeccionó la base desplegada.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>No es una vulnerabilidad por sí solo, pero impide reconstruir y probar el esquema, puede romper el catálogo y el panel admin, y dificulta auditar RLS y migraciones. Las pruebas de seguridad sobre una base limpia no cubrirían la estructura real.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>No aplica como vulnerabilidad explotable. Es un defecto de integridad y reproducibilidad.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Crear una migración que añada <code>parent_id uuid</code> a <code>public.collections</code> con clave foránea, índice y regla de borrado acordada (por ejemplo ON DELETE SET NULL), y validar que solo exista un nivel de anidamiento.</li><li>Revisar RLS, búsquedas y borrados que dependan de subcarpetas y actualizar el SPEC.</li><li>Ejecutar <code>supabase db reset</code> y pgTAP en una base limpia para confirmar que el esquema se reconstruye.</li><li>Verificar el esquema real de producción antes de aplicar la migración.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>Una base nueva creada solo con migraciones soporta creación y navegación de subcarpetas.</li><li>El esquema desplegado y el repositorio coinciden.</li></ul>
+            </div>
+          </article>
+          <article class="finding" id="CODA-010" aria-labelledby="CODA-010-title">
+            <h3 id="CODA-010-title">Pruebas pgTAP desactualizadas respecto a las migraciones 0009 a 0013</h3>
+            <p class="finding-summary">phase1_test.sql sigue esperando que anónimos y suspendidos no descarguen PDFs y que la tercera carpeta falle. No cubre colecciones, collection_scores ni colaboradores, por lo que no detecta regresiones como CODA-004.</p>
+            <dl class="facts">
+              <div><dt>ID</dt><dd><code>CODA-010</code></dd></div>
+              <div><dt>Severidad</dt><dd class="fact-sev sev-informativa">Informativa</dd></div>
+              <div><dt>Prioridad</dt><dd>P3</dd></div>
+              <div><dt>Estado</dt><dd>Confirmada</dd></div>
+              <div><dt>Categoría</dt><dd>Aseguramiento</dd></div>
+              <div><dt>CWE</dt><dd>No aplica</dd></div>
+            </dl>
+            <p class="components"><strong>Componentes:</strong> <code>supabase/tests/phase1_test.sql</code></p>
+            <div class="finding-block">
+              <h4>Descripción</h4>
+              <p>Las pruebas SQL fueron escritas para un modelo anterior de invitación, límite de carpetas y PDF privado. Las migraciones 0009 y 0010 cambiaron esas reglas y 0011 a 0013 añadieron colaboradores, colecciones, etiquetas y collection_scores sin pruebas equivalentes. Las pruebas actuales no reflejan el comportamiento real y no cubren los permisos nuevos.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Ubicaciones</h4>
+              <ul><li>supabase/tests/phase1_test.sql:684 (tercera carpeta debe fallar)</li><li>supabase/tests/phase1_test.sql:734-741 (anónimo y suspendido no descargan PDF)</li><li>supabase/migrations/0009_public_pdf_and_multi_instruments.sql</li><li>supabase/migrations/0010_open_signup_folders_audit.sql</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Evidencia</h4>
+              <ul><li><code>phase1_test.sql:734-741</code> espera que un anónimo y un usuario suspendido no puedan obtener el archivo, en contradicción con 0009.</li><li><code>phase1_test.sql:684</code> espera un error al crear una tercera carpeta, mientras 0010 elimina el límite artificial.</li><li>No se encontraron pruebas para <code>collection_scores</code>, <code>collections</code>, <code>collaborators</code> ni para las policies de 0012.</li><li>No se ejecutaron las pruebas durante esta auditoría.</li></ul>
+            </div>
+            <div class="finding-block">
+              <h4>Impacto</h4>
+              <p>Genera falsa confianza: si se ejecutaran, fallarían por expectativas obsoletas, y si se actualizaran solo para pasar, podrían seguir sin cubrir las reglas de seguridad vigentes. Regresiones como CODA-004 o la descarga anónima no serían detectadas.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Explotabilidad</h4>
+              <p>No aplica como vulnerabilidad explotable. Es una debilidad de aseguramiento y mantenimiento.</p>
+            </div>
+            <div class="finding-block">
+              <h4>Remediación</h4>
+              <ol><li>Actualizar phase1_test.sql o reemplazarlo por una suite alineada con 0009 a 0013.</li><li>Cubrir: descarga anónima/autenticada/suspendida, límite de tasa, registro, permisos de colecciones y collection_scores, colaboradores, etiquetas y subcarpetas.</li><li>Añadir pruebas negativas para editores y suspendidos, incluyendo CODA-004.</li><li>Ejecutar la suite en CI sobre una base limpia y mantener SPEC y código sincronizados.</li></ol>
+            </div>
+            <div class="finding-block">
+              <h4>Criterios de aceptación</h4>
+              <ul><li>La suite pasa sobre una base reconstruida con las migraciones actuales.</li><li>Las regresiones de acceso críticas tienen pruebas negativas.</li><li>El SPEC y las pruebas reflejan la política aceptada.</li></ul>
+            </div>
+          </article>
+      </div>
+    </section>
+
+    <section class="section" id="controles" aria-labelledby="controles-title">
+      <h2 id="controles-title">Controles que ya funcionan</h2>
+      <p>Estos controles se verificaron en el código y reducen el riesgo de otros hallazgos.</p>
+      <ul class="two-col"><li>Cookies de sesión gestionadas con HttpOnly, Secure y SameSite=Lax en src/lib/supabase.ts.</li><li>Verificación isSameOrigin en los POST revisados: login, registro, logout, aceptación de invitación, scores, batch y acciones del panel admin.</li><li>Redirecciones posteriores al login pasan por safeNext y evitan open redirects.</li><li>RLS habilitada en las tablas principales y uso de funciones SECURITY DEFINER con search_path = &#39;&#39; y comprobaciones de auth.uid().</li><li>La service role solo se usa en servidor; el bucket partituras es privado y el PDF se sirve mediante proxy.</li><li>No se encontraron sinks de HTML peligrosos (set:html, innerHTML, dangerouslySetInnerHTML) ni eval o new Function.</li><li>Las consultas de sesión usan getUser() en lugar de confiar en getSession().</li><li>El nombre de descarga del PDF se sanea y las respuestas de PDF/API fuerzan X-Content-Type-Options: nosniff y Cache-Control: private, no-store.</li><li>Los endpoints de invitación y aceptación fijan Referrer-Policy: no-referrer y Cache-Control: no-store.</li></ul>
+    </section>
+
+    <section class="section" id="remediacion" aria-labelledby="remediacion-title">
+      <h2 id="remediacion-title">Plan de remediación</h2>
+      <p>Orden propuesto para reducir primero el riesgo explotable y después el riesgo residual.</p>
+          <div class="plan-group">
+            <h3>Inmediato (P1)</h3>
+            <ul><li>CODA-002: rotar la service role key, retirarla de archivos locales y usar secretos del Worker.</li><li>CODA-001: decidir si los PDFs requieren cuenta y aplicar la política acordada con límite de tasa y comprobación de cuenta activa.</li></ul>
+          </div>
+          <div class="plan-group">
+            <h3>Corto plazo (P2)</h3>
+            <ul><li>CODA-003: verificar Supabase Cloud y cerrar el registro público si el modelo es por invitación.</li><li>CODA-004: restringir collection_scores a admin o al propietario de la partitura y añadir pruebas negativas.</li><li>CODA-005: añadir middleware de cabeceras de seguridad y CSP; verificar en despliegue.</li></ul>
+          </div>
+          <div class="plan-group">
+            <h3>Planificado (P3)</h3>
+            <ul><li>CODA-006 y CODA-007: unificar mensajes de error y política de contraseñas en 12 caracteres.</li><li>CODA-008: seguir avisos de dependencias y actualizar Astro cuando haya parche.</li><li>CODA-009 y CODA-010: añadir migración de parent_id y actualizar la suite pgTAP y el SPEC.</li><li>Observaciones: evaluar MFA para admins, limpiar trazas locales y verificar respaldos/CI.</li></ul>
+          </div>
+          <div class="plan-group">
+            <h3>Antes de cerrar la auditoría</h3>
+            <ul><li>Solicitar autorización explícita para DAST y ejecutar las pruebas acordadas sobre un entorno autorizado.</li><li>Revisar las cabeceras y la configuración real de Supabase Cloud tras las correcciones.</li></ul>
+          </div>
+    </section>
+
+    <section class="section" id="observaciones" aria-labelledby="observaciones-title">
+      <h2 id="observaciones-title">Observaciones adicionales</h2>
+          <div class="observation">
+            <h3>SPEC y código divergen en varios puntos</h3>
+            <p>SPEC.md y coda_spec_v1.md son idénticos, pero el código incorpora PDF público y registro abierto (0009 y 0010), escribe directamente en tablas en lugar de usar solo RPC (0011 a 0013), cambia R2 por Supabase Storage y añade subcarpetas fuera del alcance inicial. No todo es vulnerabilidad, pero la documentación ya no sirve como fuente fiable de requisitos de seguridad. Hay que decidir el modelo y sincronizar SPEC, UI, migraciones y pruebas.</p>
+          </div>
+          <div class="observation">
+            <h3>Trazas locales de Cloudflare con URL del proyecto Supabase</h3>
+            <p>El almacén local .cloudflare/state/v3/observability contiene trazas con el host del proyecto Supabase (referencia redactada como &lt;project-ref&gt;.supabase.co). No se encontraron claves reales ni JWT en esas trazas. .cloudflare/ está ignorado por Git; conviene limpiarlo antes de compartir el workspace o empaquetarlo.</p>
+          </div>
+          <div class="observation">
+            <h3>MFA no exigido para administradores de la aplicación</h3>
+            <p>La configuración local de Supabase tiene MFA TOTP desactivado y el login de la aplicación es solo con contraseña. El SPEC exige 2FA para cuentas de infraestructura, no para admins de la app. Se recomienda MFA o SSO para cuentas admin, especialmente tras el hallazgo CODA-002.</p>
+          </div>
+          <div class="observation">
+            <h3>Escrituras directas a tablas y superficie de API</h3>
+            <p>Las migraciones 0011 a 0013 conceden INSERT, UPDATE y DELETE directos a authenticated en varias tablas. La mayoría de las policies comprueban admin o propietario, pero amplían la superficie frente al modelo RPC-only del SPEC. CODA-004 es el caso concreto de impacto; conviene revisar el resto con pruebas negativas.</p>
+          </div>
+          <div class="observation">
+            <h3>No se encontró automatización de respaldo ni CI/CD en el repositorio</h3>
+            <p>No hay workflows en .github que evidencien el respaldo automático exigido por el SPEC. Puede existir una configuración externa no versionada; debe verificarse fuera del repositorio y documentarse.</p>
+          </div>
+          <div class="observation">
+            <h3>Observabilidad habilitada</h3>
+            <p>Cloudflare observability está habilitado en la configuración local. Los logs de errores de Supabase pueden contener detalles útiles para depurar; conviene revisar retención, acceso y que no se registren secretos ni datos personales innecesarios.</p>
+          </div>
+    </section>
+
+    <section class="dast" id="dast" aria-labelledby="dast-title">
+      <h2 id="dast-title">Pruebas dinámicas pendientes de autorización</h2>
+      <p class="dast-status">Estado: PENDIENTE DE AUTORIZACIÓN</p>
+      <p>No se ejecutaron pruebas activas sin autorización explícita.</p>
+      <h3 class="subhead">Datos necesarios para DAST</h3>
+      <ul><li>URL o URLs objetivo y confirmación de que se puede atacar ese entorno.</li><li>Método para arrancar la aplicación (comando, puerto, variables necesarias) y si se usará Cloudflare, Supabase local o un entorno de staging.</li><li>Infraestructura y base de datos: si se permiten inserciones, modificaciones o borrado de datos, y si existe backup restaurable.</li><li>Credenciales de prueba para viewer, editor y admin, o instrucciones para crearlas.</li><li>Ventana horaria, límites de carga y contacto de emergencia.</li><li>Alcance permitido: autenticación, IDOR/acceso a PDFs, RLS vía REST, CSRF, cabeceras, clickjacking, enumeración y fuzzing de parámetros.</li></ul>
+    </section>
+
+    <section class="section" id="metodologia" aria-labelledby="metodologia-title">
+      <h2 id="metodologia-title">Metodología, alcance y limitaciones</h2>
+      <p>Revisión estática y configuracional del proyecto Astro SSR, endpoints API, Supabase (migraciones, RLS, RPCs, Auth y Storage), gestión de secretos, dependencias y cabeceras. No se ejecutaron pruebas dinámicas.</p>
+      <div class="two-panel">
+        <div>
+          <h3 class="subhead">Metodología</h3>
+          <ul><li>Revisión manual de estructura, configuración, páginas, endpoints, librerías y scripts.</li><li>Revisión de las migraciones 0001 a 0013, políticas RLS, privilegios y funciones SECURITY DEFINER.</li><li>Comparación entre SPEC.md, coda_spec_v1.md y la implementación actual.</li><li>Búsqueda de patrones de riesgo: secretos, sinks HTML peligrosos, validación de origen, cabeceras y controles de sesión.</li><li>SCA con npm audit --json sobre una copia temporal, sin modificar el repositorio.</li><li>Inspección de .gitignore, estado e historial de Git, build de Cloudflare y trazas locales sin copiar valores sensibles.</li><li>No se ejecutó DAST ni ninguna prueba activa, autenticada o destructiva.</li></ul>
+          <h3 class="subhead">Herramientas utilizadas</h3>
+          <ul class="tools"><li>Revisión manual de código y configuración</li><li>npm audit --json (copia temporal C:\Users\Donko\AppData\Local\Temp\opencode\coda-sca)</li><li>git status, git log, git check-ignore, git grep y búsqueda en historial</li><li>PowerShell Select-String y Get-ChildItem para inventario y búsquedas</li><li>Inspección de .cloudflare/output y .cloudflare/state/v3/observability sin copiar datos crudos</li></ul>
+        </div>
+        <div>
+          <h3 class="subhead">Limitaciones</h3>
+          <ul><li>DAST no ejecutado: pendiente de autorización explícita del usuario.</li><li>No se verificó la configuración efectiva de Supabase Cloud (Auth, confirmaciones, RLS desplegada, Storage ni claves).</li><li>No se levantó la aplicación ni se hicieron pruebas de navegador, fuzzing, escaneo de puertos o pruebas autenticadas.</li><li>No se ejecutó supabase db reset ni las pruebas pgTAP; además, phase1_test.sql está desactualizado.</li><li>No hay herramientas SAST/DAST dedicadas instaladas: semgrep, gitleaks, trivy, osv-scanner, checkov, nuclei y zap. Se compensó con revisión manual y npm audit.</li><li>Los archivos de secretos locales se detectaron sin extraer, copiar ni reproducir sus valores.</li><li>No se pudo verificar la existencia de respaldos o CI/CD fuera del repositorio; no hay workflows en .github.</li><li>El estado real de la base de datos desplegada puede diferir del esquema reconstruible desde las migraciones.</li></ul>
+        </div>
+      </div>
+      <div class="meta-facts">
+        <span>Fecha: 18 de diciembre de 2026</span>
+        <span>Clasificación: Confidencial - uso interno</span>
+        <span>Ruta auditada: <code>C:\Users\Donko\Desktop\Coda-partituras</code></span>
+      </div>
+    </section>
+
+    <section class="section" id="evidencia" aria-labelledby="evidencia-title">
+      <h2 id="evidencia-title">Evidencia y reproducibilidad</h2>
+      <p>La fuente única es <a href="hallazgos.json"><code>hallazgos.json</code></a>. El informe detallado y este resumen se derivan de ella.</p>
+      <ul class="file-list">
+        <li><a href="INFORME-DETALLADO.md"><code>INFORME-DETALLADO.md</code></a>: informe completo con descripción, evidencia y remediación por hallazgo.</li>
+        <li><a href="raw/npm-audit.json"><code>raw/npm-audit.json</code></a>: salida de <code>npm audit</code> en copia temporal, normalizada a UTF-8.</li>
+        <li><a href="raw/sca-resumen.txt"><code>raw/sca-resumen.txt</code></a>: resumen de SCA y herramientas disponibles.</li>
+        <li><a href="raw/secretos-detectados.txt"><code>raw/secretos-detectados.txt</code></a>: inventario de secretos y búsquedas sin valores.</li>
+        <li><a href="raw/cabeceras.txt"><code>raw/cabeceras.txt</code></a>: evidencia de cabeceras y <code>_headers</code> compilado.</li>
+        <li><a href="raw/contexto-git.txt"><code>raw/contexto-git.txt</code></a>: estado, historial reciente e ignores.</li>
+        <li><a href="raw/.gitignore"><code>raw/.gitignore</code></a>: ignora todo el contenido crudo local.</li>
+      </ul>
+      <p>Los valores reales de las claves no se copiaron en ningún artefacto. Las trazas locales de <code>.cloudflare</code> no se incluyeron; solo se documentó que contienen la URL del proyecto Supabase.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>Auditoría estática de Coda, 18 de diciembre de 2026. Documento generado a partir de <code>hallazgos.json</code>. DAST pendiente de autorización explícita.</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById("theme-toggle");
+      if (!btn) return;
+      function apply(theme) {
+        root.dataset.theme = theme;
+        var isDark = theme === "dark";
+        btn.textContent = isDark ? "Tema claro" : "Tema oscuro";
+        btn.setAttribute("aria-label", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+      }
+      apply(root.dataset.theme === "dark" ? "dark" : "light");
+      btn.addEventListener("click", function () {
+        var next = root.dataset.theme === "dark" ? "light" : "dark";
+        apply(next);
+        try { localStorage.setItem("coda-audit-theme", next); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>
